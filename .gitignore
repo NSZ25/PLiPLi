@@ -1,0 +1,12 @@
+# 노래 파일은 절대 저장소에 올리지 않는다
+*.flac
+*.mp3
+*.m4a
+*.aac
+*.alac
+*.wav
+*.aif
+*.aiff
+*.ogg
+*.opus
+*.zip
