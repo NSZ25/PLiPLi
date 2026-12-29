@@ -26,8 +26,10 @@
 - 낮에 드는 빛(look.js `RAYS`)과 밤 분위기(look.js `DUSKS`)는 따로다. 낮 빛을 밤에 그대로 쓰지 않는다. 그림은 turntable.js의 `LS`, 밤 색은 `NIGHTS`에 있고 순서가 `DUSKS`와 같다. 창틀 그림자는 쓰지 않는다. 밤 기본인 `lamp`는 바꾸지 않는다. 눈(snow)과 비 뒤의 동그란 불빛은 취향이 아니라서 뺐으니 다시 넣지 않는다.
 - 낮 빛은 '낮', 밤 분위기는 '밤' 단추 밑에서 열리는 수납형이다(look.js `bins`). '자동'일 때는 두 줄로 접어 둔다.
 - 밤 분위기는 노래가 나올 때만 움직인다. 멈추면 화면도 멈춰서 배터리를 아낀다.
+- 피치 막대(turntable.js `fader`, app.js `setRate`)는 LP처럼 빠르기와 음을 같이 바꾼다. 음질이 제일 중요하니까 `preservesPitch`는 늘 false로 두고, 소리를 WebAudio나 다른 계산에 통과시키지 않는다. 범위는 0.7배에서 1.3배, 가운데는 원래 빠르기다.
 - 글꼴은 무료 라이선스인 것만 `fonts/`에 넣고 look.js `FONTS`, style.css `@font-face`, index.html CSP `font-src`, sw.js `LAZY`, `fonts/LICENSES.txt`를 같이 고친다.
 - 글꼴 `amor`와 `vultum`은 사용자가 쓰던 𝙰𝚖𝚘𝚛, 𝔳𝔲𝔩𝔱𝔲𝔪 글자(STIX Two Math의 Monospace, Fraktur)를 보통 글자 자리로 옮긴 것이다. 화면에는 진짜 이름(STIX Two Monospace, STIX Two Fraktur)으로 보인다. 영어로만 된 글꼴 이름은 읽히게 기본 글꼴로 적는다. 글꼴 견본 글은 look.js `SAMPLE`이고 바꾸지 않는다.
+- 듣기 기록과 리캡은 사용자가 필요 없다고 해서 넣지 않는다.
 - 창은 폼처럼 만들지 않는다. 이름과 설명은 그 자리에서 바로 고치고, EVE 연도는 라디오 눈금으로 맞춘다.
 
 ## EVE 편지

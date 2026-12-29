@@ -49,6 +49,9 @@ button{background:none;border:0;cursor:pointer;touch-action:manipulation}
 .disc{position:absolute;left:4.2cqw;top:calc(var(--oy) + 23.6cqw);width:80.8cqw;height:80.8cqw;border-radius:50%}
 .head{position:absolute;left:0;top:0;width:96px;height:120px;margin:-86px 0 0 -48px;touch-action:none;cursor:grab;z-index:2}
 .head:active{cursor:grabbing}
+/* 피치 막대. 그림은 turntable.js에 있고 여기는 손가락 자리 */
+.fader{position:absolute;left:calc(93.6cqw - 27px);top:calc(var(--oy) + 71cqw);width:54px;height:38cqw;touch-action:none;cursor:ns-resize}
+.plain .fader{display:none}
 
 .panel{position:relative;padding:0 24px;margin:auto 0}
 .words{min-height:58px;display:flex;flex-direction:column;justify-content:flex-end}

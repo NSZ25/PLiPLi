@@ -256,17 +256,24 @@ const patternOf = t => { const s = seedOf(t.album || t.artist || t.title); if (!
 const artOf = t => covers.get(t.id)?.src || patternOf(t).src;
 
 /* ───────── 상태 ───────── */
-const S = { tracks: new Map(), lists: [], view: 'all', from: 'all', cur: null, shuffle: false, repeat: 'all', mix: [], ordering: false, look: 0, light: 'auto', theme: 'base', rays: 'glass', dusk: 'lamp', font: 'base' };
+const S = { tracks: new Map(), lists: [], view: 'all', from: 'all', cur: null, shuffle: false, repeat: 'all', mix: [], ordering: false, look: 0, light: 'auto', theme: 'base', rays: 'glass', dusk: 'lamp', font: 'base', rate: 1 };
 const covers = new Map();
 const au = new Audio();
 au.preload = 'auto';
 au.setAttribute('playsinline', '');
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* 없는 기기 */ }
 
+/* 빠르기. LP처럼 느리게 돌리면 음도 같이 낮아짐. 음을 억지로 되돌리는 계산을 안 거치니까 소리가 상하지 않음 */
+const SPAN = .3;
+function setRate(r) {
+  S.rate = r; for (const k of ['preservesPitch', 'webkitPreservesPitch', 'mozPreservesPitch']) if (k in au) au[k] = false;
+  au.defaultPlaybackRate = r; if (au.playbackRate !== r) au.playbackRate = r; Deck.pitch((r - 1) / SPAN, r);
+}
+const rateText = r => r.toFixed(2).replace(/0$/, '') + '배';
 const allIds = () => [...S.tracks.values()].sort((a, b) => b.added - a.added || a.seq - b.seq).map(t => t.id);
 const idsOf = l => l === 'all' ? allIds() : (S.lists.find(x => x.id === l)?.ids || []).filter(i => S.tracks.has(i));
 const nameOf = l => l === 'all' ? '모든 노래' : S.lists.find(x => x.id === l)?.name || '플리';
-const saveState = () => DB.put('kv', { view: S.view, from: S.from, cur: S.cur, t: au.currentTime || 0, shuffle: S.shuffle, repeat: S.repeat, look: S.look, light: S.light, theme: S.theme, rays: S.rays, dusk: S.dusk, font: S.font }, 'state').catch(() => {});
+const saveState = () => DB.put('kv', { view: S.view, from: S.from, cur: S.cur, t: au.currentTime || 0, shuffle: S.shuffle, repeat: S.repeat, look: S.look, light: S.light, theme: S.theme, rays: S.rays, dusk: S.dusk, font: S.font, rate: S.rate }, 'state').catch(() => {});
 const saveList = l => DB.put('lists', { ...l }).catch(() => toast('플리를 저장하지 못했어. 저장 공간을 확인해 줘.'));
 
 let toastT;
@@ -345,7 +352,7 @@ function toggle() {
 }
 
 au.addEventListener('ended', () => { if (S.repeat === 'one') { au.currentTime = 0; go(); } else step(1, true); });
-au.addEventListener('playing', () => { badRun = 0; });
+au.addEventListener('playing', () => { badRun = 0; if (au.playbackRate !== S.rate) setRate(S.rate); });
 au.addEventListener('error', () => {
   const t = S.tracks.get(S.cur); if (!t || !au.getAttribute('src')) return;
   toast(`이 기기에서 못 트는 파일이야: 「${t.title}」. ${t.fmt === 'FLAC' ? 'ALAC나 MP3' : 'FLAC이나 MP3'}로 받아서 다시 넣어 줘.`);
@@ -357,6 +364,7 @@ au.addEventListener('timeupdate', () => { drawTime(); if (Date.now() - lastSave 
 au.addEventListener('loadedmetadata', () => {
   const t = S.tracks.get(S.cur);
   if (t && isFinite(au.duration) && Math.abs((t.dur || 0) - au.duration) > 1) { t.dur = au.duration; DB.put('tracks', t).catch(() => {}); drawRows(); }
+  if (au.playbackRate !== S.rate) setRate(S.rate);
   drawTime();
 });
 addEventListener('pagehide', saveState);
@@ -384,19 +392,22 @@ async function showPicture(t) {
 }
 function drawStage() {
   const t = S.tracks.get(S.cur);
-  $('#panel').hidden = !t; $('#empty').hidden = !!t || S.tracks.size > 0; $('#keys').hidden = !t && !S.tracks.size; $('#head').hidden = !t;
+  $('#panel').hidden = !t; $('#empty').hidden = !!t || S.tracks.size > 0; $('#keys').hidden = !t && !S.tracks.size; $('#head').hidden = $('#fader').hidden = !t;
   Deck.mood({ song: !!t }); drawBands();
   if (!t) { $('#mini').hidden = true; picFor = null; document.title = '플리'; Deck.needle(null); layout(); return; }
   $('#title').textContent = t.title;
   $('#artist').textContent = t.artist || t.album || '';
-  const q = [t.fmt];
-  if (t.bits && t.fmt !== 'MP3') q.push(t.bits + '비트');
-  if (t.rate && t.fmt !== 'MP3') q.push(+(t.rate / 1000).toFixed(1) + 'kHz');
-  $('#quality').textContent = q.join(' ');
+  drawQuality(t);
   $('#miniT').textContent = t.title; $('#miniA').textContent = t.artist || t.album || '';
   showPicture(t);
   document.title = t.title;
   drawTime(); layout();
+}
+function drawQuality(t) {
+  const q = [t.fmt];
+  if (t.bits && t.fmt !== 'MP3') q.push(t.bits + '비트');
+  if (t.rate && t.fmt !== 'MP3') q.push(+(t.rate / 1000).toFixed(1) + 'kHz');
+  $('#quality').textContent = q.join(' ') + (S.rate === 1 ? '' : ', ' + rateText(S.rate));
 }
 function drawPlay() {
   const on = !au.paused, ic = '#i-' + (on ? 'pause' : 'play'), lb = on ? '멈춤' : '재생';
@@ -478,6 +489,19 @@ function layout() {
   const all = document.documentElement.clientWidth, c = $('#scene'); c.style.left = -h.left + 'px'; c.style.width = all + 'px';
   $('#hero').style.setProperty('--hl', h.left + 'px'); $('#hero').style.setProperty('--hr', Math.max(0, all - h.right) + 'px');
   Deck.size(d.top - h.top - h.width * .236, k.height ? k.top - h.top : h.height * 3, h.width, h.left, all - h.right > h.width * .5 ? .84 : 0);
+}
+
+/* 피치 막대: 잡은 자리에서 움직인 만큼만 따라감. 가운데(원래 빠르기)에서는 살짝 걸리고, 두 번 톡톡 치면 가운데로 */
+{
+  const fd = $('#fader'), tag = $('#tag'); let from = 0, y0 = 0, half = 1, moved = false, tapped = 0;
+  const show = () => { const t = S.tracks.get(S.cur), d = au.duration || t?.dur || 0, r = S.rate; tag.hidden = false; $('.top').classList.add('off'); tag.children[0].textContent = r === 1 ? '원래 빠르기' : r < 1 ? '느리게' : '빠르게'; tag.children[1].textContent = r === 1 ? '' : rateText(r); tag.children[2].textContent = mmss(d / r); };
+  const put = r => { r = Math.round(Math.min(1 + SPAN, Math.max(1 - SPAN, r)) * 100) / 100; if (Math.abs(r - 1) < .025) r = 1; fd.setAttribute('aria-valuenow', r); fd.setAttribute('aria-valuetext', r === 1 ? '원래 빠르기' : rateText(r)); if (r !== S.rate) setRate(r); };
+  const done = () => { tag.hidden = true; $('.top').classList.remove('off'); const t = S.tracks.get(S.cur); if (t) drawQuality(t); saveState(); };
+  fd.addEventListener('pointerdown', e => { e.preventDefault(); fd.setPointerCapture(e.pointerId); from = S.rate; y0 = e.clientY; half = $('#hero').clientWidth * .147; moved = false; });
+  fd.addEventListener('pointermove', e => { if (!fd.hasPointerCapture(e.pointerId)) return; const dy = e.clientY - y0; if (!moved && Math.abs(dy) < 4) return; moved = true; put(from - dy / half * SPAN); show(); });
+  fd.addEventListener('pointerup', () => { if (moved) { tapped = 0; return done(); } const n = Date.now(); if (n - tapped < 380) { tapped = 0; put(1); done(); toast('원래 빠르기로 돌아왔어.'); } else tapped = n; });
+  fd.addEventListener('pointercancel', done);
+  fd.addEventListener('keydown', e => { const d = { ArrowUp: .01, ArrowRight: .01, ArrowDown: -.01, ArrowLeft: -.01 }[e.key]; if (!d && e.key !== 'Home') return; e.preventDefault(); let r = d ? S.rate + d : 1; if (d && Math.abs(r - 1) < .025 && S.rate === 1) r = 1 + d * 3; put(r); done(); });
 }
 
 /* 톤암을 잡고 다른 곡에 올려놓기 */
@@ -692,14 +716,14 @@ new ResizeObserver(layout).observe($('#hero')); addEventListener('resize', layou
     if (st) {
       const okList = l => l === 'all' || S.lists.some(x => x.id === l);
       S.view = okList(st.view) ? st.view : 'all'; S.from = okList(st.from) ? st.from : 'all';
-      S.shuffle = !!st.shuffle; S.repeat = st.repeat || 'all'; S.look = st.look ? 1 : 0; S.light = st.light || 'auto'; S.theme = st.theme || 'base'; S.rays = st.rays || 'glass'; S.dusk = st.dusk || 'lamp'; S.font = st.font || 'base';
+      S.shuffle = !!st.shuffle; S.repeat = st.repeat || 'all'; S.look = st.look ? 1 : 0; S.light = st.light || 'auto'; S.theme = st.theme || 'base'; S.rays = st.rays || 'glass'; S.dusk = st.dusk || 'lamp'; S.font = st.font || 'base'; S.rate = st.rate || 1;
       if (S.shuffle) remix(st.cur);
       drawModes(); drawRows();
       if (S.tracks.has(st.cur)) playTrack(st.cur, st.t, false);
     }
   } catch (e) { console.error(e); toast('저장된 노래를 못 읽었어. 앱을 껐다 켜 봐.'); }
   drawModes(); drawRows(); if (!S.cur) drawStage(); drawPlay();
-  drawLook(); fontReady(fontNow()).then(() => { if (S.font !== 'base' && S.cur) { labelUrl.clear(); picFor = null; showPicture(S.tracks.get(S.cur)); } }); Deck.mood({ look: S.look }); Deck.now('night'); Deck.now('look');
+  drawLook(); fontReady(fontNow()).then(() => { if (S.font !== 'base' && S.cur) { labelUrl.clear(); picFor = null; showPicture(S.tracks.get(S.cur)); } }); Deck.mood({ look: S.look }); setRate(S.rate); $('#fader').setAttribute('aria-valuenow', S.rate); Deck.now('pit'); Deck.now('night'); Deck.now('look');
   Deck.start($('#scene')).then(layout).catch(e => { console.error(e); $('#hero').classList.add('plain'); });
   if ('serviceWorker' in navigator && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

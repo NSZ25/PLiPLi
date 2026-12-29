@@ -12,7 +12,7 @@ const Deck = (() => {
   const VS = 'attribute vec2 a;uniform vec4 S;varying vec2 p;void main(){p=vec2(mix(S.x,S.y,a.x*.5+.5),mix(S.z,S.w,.5-a.y*.5));gl_Position=vec4(a,0.,1.);}';
   const FS = `precision highp float;varying vec2 p;
 uniform sampler2D da,db,dc,arm,shape,c0,c1,band,lit;
-uniform vec4 LB;uniform vec3 NA,NC,NM;uniform float pool;uniform float fx,oy,ky,night,rot,th,lift,rec,look,mixc,lamp,sun;uniform vec3 press,floorc;
+uniform vec4 LB;uniform vec3 NA,NC,NM;uniform float pool;uniform float fx,oy,ky,night,rot,th,lift,rec,look,mixc,lamp,sun,pit;uniform vec3 press,floorc;
 const vec2 C=vec2(.446,.640),P=vec2(.893,.232);const float RV=.404,RL=.146;
 float h1(float x){return fract(sin(x*127.1)*43758.5453);}
 float h2(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
@@ -25,6 +25,28 @@ vec3 flatAt(vec2 q){return vec3(.684,.541,lampAt(q));}
 vec3 lin(vec3 c){return pow(c,vec3(2.2));}
 vec3 pic(vec2 uv){return lin(mix(texture2D(c0,uv).rgb,texture2D(c1,uv).rgb,mixc));}
 float wedge(vec2 R,vec2 T,vec2 q,vec2 dir,float z,float k,float j){vec3 l=normalize(vec3(dir,z)),v=normalize(vec3(-q*.55,1.));vec3 h=normalize(l+v);float t=dot(h.xy,T)+j;float r=dot(h.xy,R);return exp(-t*t*k)*(.30+.70*smoothstep(.0,.34,abs(r)));}
+float box(vec2 q,vec2 b,float r){vec2 d=abs(q)-b+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}
+/* 피치 막대: 눈금, 홈, 손잡이를 평평한 자리에 대한 비율(실내빛, 햇빛, 램프)로 얹음 */
+vec3 fader(vec2 s,vec3 ra){
+ vec2 q=s-vec2(.936,.900);float a=.0011;
+ // 인쇄한 눈금: 0.05배마다 하나, 가운데는 길게
+ float ty=abs(q.y),k=floor(ty/.0245+.5);if(k<6.5){float w=k<.5?.0185:.0105;float d=box(q-vec2(-.0405+w*.5-.0092,sign(q.y)*k*.0245),vec2(w*.5,k<.5?.00125:.00085),.0004);ra*=1.-.58*smoothstep(a,-a,d);}
+ // 파인 홈
+ float g=box(q,vec2(.0036,.1640),.0036);ra=mix(ra,ra*mix(vec3(.055,.030,.040),vec3(.16,.34,.20),smoothstep(-.001,.0036,q.x+q.y*.02)*.8),smoothstep(a,-a,g));ra*=1.+vec3(.05,.20,.16)*smoothstep(.0022,.0,abs(g-.0016))*step(0.,q.x);
+ // 손잡이
+ vec2 c=q-vec2(0.,-pit*.147),hb=vec2(.0335,.0168);
+ float s1=box(c-vec2(.0125,.0140),hb,.006),s2=box(c-vec2(-.0085,.0165),hb,.006),s0=box(c-vec2(.001,.002),hb+.002,.006);
+ ra.y*=1.-.90*smoothstep(.0055,-.0050,s1);ra.z*=1.-.80*smoothstep(.0080,-.0065,s2);ra*=1.-.42*smoothstep(.0085,-.002,s0);
+ float d=box(c,hb,.0042),m=smoothstep(a,-a,d);
+ if(m>0.){float v=c.y/hb.y,u=c.x/hb.x,ed=smoothstep(-.0052,-.0006,d);vec2 nb=normalize(vec2(c.x*.35,c.y)+1e-5);
+  // 가운데로 오목한 윗면, 미끄러지지 않게 파 놓은 줄, 둥근 모서리
+  float rib=abs(v)>.24?sin(v*hb.y*2100.):0.;vec3 n=normalize(vec3(nb.x*ed*1.3+u*.05,nb.y*ed*1.3-v*.42*(1.-ed)+rib*.30*(1.-ed),1.));
+  vec3 l1=normalize(vec3(-.62,-.70,.95)),l2=normalize(vec3(.60,-.75,.62));float d1=max(0.,dot(n,l1)),d2=max(0.,dot(n,l2));
+  float h1=pow(max(0.,dot(n,normalize(l1+vec3(0.,0.,1.)))),46.),h2=pow(max(0.,dot(n,normalize(l2+vec3(0.,0.,1.)))),40.);
+  vec3 cap=vec3(.062+.030*n.z,.052+.075*d1+.30*h1,.050+.10*d2+.42*h2)*(1.-.10*ed);
+  float ln=smoothstep(.00165+a,.00165-a,abs(c.y))*smoothstep(.0305,.0295,abs(c.x));cap=mix(cap,vec3(1.02,1.06,1.10),ln);
+  ra=mix(ra,cap,m);}
+ return ra;}
 void main(){
  vec2 s=vec2(p.x,p.y-oy),kq=vec2(p.x,p.y-ky);vec3 F=flatAt(s),ra=vec3(1.);F.z=F.z/(1.+.95*F.z)*1.45;
  // 판과 버튼 그림을 평평한 자리에 대한 비율로 읽어서 얹기
@@ -33,6 +55,7 @@ void main(){
  if(kw>0.){vec2 g=kq;float d=1.;vec3 kx=vec3(.268,.5,.732),kr=vec3(.062,.0935,.062);
   for(int i=0;i<3;i++){float x=i==0?kx.x:i==1?kx.y:kx.z,r=i==0?kr.x:i==1?kr.y:kr.z,pr=i==0?press.x:i==1?press.y:press.z;vec2 o=vec2(x,.1475);float e=length(kq-o);if(e<r+.002){g=o+(kq-o)*(1.+.035*pr);d=(1.-.13*pr-.10*pr*smoothstep(r*.5,r,e))*(1.+1.05*night*smoothstep(r,r-.006,e));}}
   vec3 k=dec(vec2((g.x+.18)/1.359829,(1.102564+g.y)/1.397436))/flatAt(g)*d;ra=mix(ra,k,kw);}
+ if(s.x>.86&&s.x<1.&&s.y>.70&&s.y<1.10)ra=fader(s,ra);
  float low=1.-(1.-smoothstep(oy+1.03,oy+1.40,p.y))*(1.-smoothstep(fx,fx+.62,p.x));
  vec3 lt=texture2D(lit,vec2((s.x-LB.x)/(LB.y-LB.x),(s.y-LB.z)/(LB.w-LB.z))).rgb;// 빛 그림은 하나라서 낮 빛은 절반까지, 밤 빛은 절반부터
  float dW=(1.-night)*step(night,.5),nW=smoothstep(.5,1.,night);lt=mix(lt*lt*1.6,vec3(mix(.80,.20,nW)),low);float g=dot(lt,vec3(.3333));
@@ -148,8 +171,9 @@ void main(){vec2 q=p;vec3 g;
   ];
   let nm = 0, N0 = NIGHTS[0], clock = 0, drew = 0;
   const mixN = { A: [...N0.A], C: [...N0.C], M: [...N0.M], pool: 0 };
-  const s = { oy: .06, ky: 1.6, night: 0, rot: 0, spin: 0, th: REST, lift: 0, rec: 0, look: 0, mixc: 0, lamp: 0, sun: 0, press: [0, 0, 0] };
-  const to = { night: 0, spin: 0, th: REST, lift: 0, rec: 0, look: 0, lamp: 0, sun: 0, press: [0, 0, 0] };
+  const s = { oy: .06, ky: 1.6, night: 0, rot: 0, spin: 0, th: REST, lift: 0, rec: 0, look: 0, mixc: 0, lamp: 0, sun: 0, pit: 0, press: [0, 0, 0] };
+  const to = { night: 0, spin: 0, th: REST, lift: 0, rec: 0, look: 0, lamp: 0, sun: 0, pit: 0, press: [0, 0, 0] };
+  let speed = 1;
   let FLOOR = [[225, 222, 215], [28, 25, 22]].map(c => c.map(v => Math.pow(v / 255, 2.2)));
   let hold = false, hopT = 0;
 
@@ -168,7 +192,7 @@ void main(){vec2 q=p;vec3 g;
       gl.bindAttribLocation(pg, 0, 'a'); gl.linkProgram(pg); return pg;
     };
     const at = (pg, ns) => Object.fromEntries(ns.map(n => [n, gl.getUniformLocation(pg, n)]));
-    lp = make(LS); LU = at(lp, ['S', 'sun', 'mode', 'tm']); pr = make(FS); U = at(pr, ['S', 'LB', 'fx', 'lit', 'oy', 'ky', 'night', 'rot', 'th', 'lift', 'rec', 'look', 'mixc', 'lamp', 'press', 'floorc', 'NA', 'NC', 'NM', 'pool', 'da', 'db', 'dc', 'arm', 'shape', 'c0', 'c1', 'band']);
+    lp = make(LS); LU = at(lp, ['S', 'sun', 'mode', 'tm']); pr = make(FS); U = at(pr, ['S', 'LB', 'fx', 'lit', 'oy', 'ky', 'night', 'rot', 'th', 'lift', 'rec', 'look', 'mixc', 'lamp', 'press', 'floorc', 'NA', 'NC', 'NM', 'pool', 'pit', 'da', 'db', 'dc', 'arm', 'shape', 'c0', 'c1', 'band']);
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     tex = {}; for (const k in imgs) tex[k] = texture(imgs[k]);
@@ -190,7 +214,7 @@ void main(){vec2 q=p;vec3 g;
     else { const u = cv.width / (X1 - X0), top = Math.floor((s.oy + .19) * u), h = Math.ceil(.90 * u); gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.floor(-X0 * u), cv.height - top - h, Math.ceil(u), h); } // 돌아가는 판 자리만 다시 그림
     ['da', 'db', 'dc', 'arm', 'shape', 'c0', 'c1', 'band', 'lit'].forEach((k, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[k]); gl.uniform1i(U[k], i); });
     gl.uniform4f(U.S, X0, X1, 0, H / W); gl.uniform4f(U.LB, X0, X1, LY[0], LY[1]); gl.uniform1f(U.fx, FX);
-    for (const k of ['oy', 'ky', 'night', 'rot', 'th', 'lift', 'rec', 'look', 'mixc', 'lamp']) gl.uniform1f(U[k], s[k]);
+    for (const k of ['oy', 'ky', 'night', 'rot', 'th', 'lift', 'rec', 'look', 'mixc', 'lamp', 'pit']) gl.uniform1f(U[k], s[k]);
     gl.uniform3fv(U.press, s.press); const fl = N0.m === 4 ? flicker(clock) : 1; gl.uniform3fv(U.NA, mixN.A); gl.uniform3fv(U.NC, mixN.C.map(v => v * fl)); gl.uniform3fv(U.NM, mixN.M); gl.uniform1f(U.pool, mixN.pool); gl.uniform3fv(U.floorc, FLOOR[0].map((v, i) => v + (FLOOR[1][i] - v) * s.night));
     gl.drawArrays(gl.TRIANGLES, 0, 3); full = false;
   }
@@ -198,12 +222,12 @@ void main(){vec2 q=p;vec3 g;
     raf = 0; const dt = Math.min(.05, (t - last) / 1000); if (dt < .012) { raf = requestAnimationFrame(tick); return; }
     last = t; let mv = false;
     const go = (a, b, k, e = .0008) => { const d = b - a; if (Math.abs(d) < e) return b; mv = true; full = true; return a + d * (1 - Math.exp(-dt * k)); };
-    for (const [k, v] of [['night', 4], ['rec', 3.6], ['look', 5], ['lamp', 7], ['sun', .6]]) s[k] = go(s[k], to[k], v);
+    for (const [k, v] of [['night', 4], ['rec', 3.6], ['look', 5], ['lamp', 7], ['sun', .6], ['pit', 38]]) s[k] = go(s[k], to[k], v);
     for (const k of ['A', 'C', 'M']) mixN[k] = mixN[k].map((v, i) => go(v, N0[k][i], 3.2, .0004)); mixN.pool = go(mixN.pool, N0.pool, 3.2, .002);
     if (s.night > .5 && N0.fps && s.spin && !still.matches) { clock += dt; if (t - drew > 1000 / N0.fps) { drew = t; full = true; } } // 노래가 나올 때만 천천히 움직임
     s.mixc = go(s.mixc, front, 4.5); s.press = s.press.map((v, i) => go(v, to.press[i], 26, .01));
     if (Math.abs(s.spin - to.spin) > .01) mv = true; s.spin += (to.spin - s.spin) * (1 - Math.exp(-dt * (to.spin ? 2.2 : 1.7))); if (Math.abs(s.spin) < .012 && !to.spin) s.spin = 0;
-    if (!still.matches) s.rot = (s.rot + s.spin * dt * 3.4907) % (Math.PI * 2); // 33과 1/3 회전
+    if (!still.matches) s.rot = (s.rot + s.spin * dt * 3.4907 * speed) % (Math.PI * 2); // 33과 1/3 회전
     // 톤암: 멀리 갈 때는 들어서 옮기고 내려놓음
     const far = Math.abs(to.th - s.th); if (hold) { s.th = go(s.th, to.th, 28, .0002); s.lift = go(s.lift, 1, 14); hopT = .25; }
     else if (far > .02) { hopT = .22; s.lift = go(s.lift, 1, 9); if (s.lift > .55) { const v = Math.max(-1.15, Math.min(1.15, (to.th - s.th) * 4.2)); s.th += v * dt; } mv = full = true; }
@@ -280,6 +304,8 @@ void main(){vec2 q=p;vec3 g;
       if (look !== undefined) to.look = look ? 1 : 0;
       kick();
     },
+    /* 피치 막대: 자리(-1 느리게 .. 1 빠르게)와 그때 도는 빠르기 */
+    pitch(at, rate) { to.pit = at; speed = rate; kick(); },
     now(k) { s[k] = to[k]; },
     press(i, on) { to.press[i] = on ? 1 : 0; kick(); },
   };
