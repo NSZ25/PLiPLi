@@ -39,6 +39,24 @@ en-quicksand.woff2 — Quicksand
   Copyright 2011 The Quicksand Project Authors (https://github.com/andrew-paglinawan/QuicksandFamily), with Reserved Font Name “Quicksand”.
   SIL Open Font License 1.1
 
+en-amor.woff2 — "Amor" (타자기 느낌의 고정폭 글자)
+  글자와 숫자: STIX Two Math의 수학용 고정폭 글자를 보통 글자 자리로 옮김
+  Copyright 2001-2021 The STIX Fonts Project Authors (https://github.com/stipub/stixfonts), with Reserved Font Name "TM Math".
+  부호: Courier Prime
+  Copyright 2015 The Courier Prime Project Authors (https://github.com/quoteunquoteapps/CourierPrime).
+  SIL Open Font License 1.1
+
+en-vultum.woff2, en-vultum-bold.woff2 — "Vultum" (독일 옛 글씨체)
+  글자: STIX Two Math의 수학용 프락투어 글자를 보통 글자 자리로 옮김, 숫자와 부호: STIX Two Text
+  Copyright 2001-2021 The STIX Fonts Project Authors (https://github.com/stipub/stixfonts), with Reserved Font Name "TM Math".
+  몇몇 특수 글자: UnifrakturMaguntia
+  Copyright (c) 2010, j. 'mach' wust, with Reserved Font Name UnifrakturMaguntia. Copyright (c) 2009, Peter Wiegel.
+  SIL Open Font License 1.1
+
+ko-memo.woff2 — KoPub바탕 Light
+  Copyright 2014 Ministry of Culture, Sports and Tourism and Korea Publishers Society (kopus@kopus.org), with Reserved Font Name 'KoPub Dotum', 'KoPub Batang'
+  SIL Open Font License 1.1
+
 en-elite.woff2 — Special Elite
   Copyright (c) 2010 Brian J. Bonislawsky DBA Astigmatic (AOETI)
   Apache License 2.0 — http://www.apache.org/licenses/LICENSE-2.0

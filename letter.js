@@ -42,13 +42,22 @@ function coat(w, h, cover, shade, k, fn) {
   x.putImageData(D, 0, 0); return c;
 }
 const hueOf = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), m = Math.max(r, g, b), d = m - Math.min(r, g, b); return !d ? 0 : m === r ? (((g - b) / d) % 6 + 6) % 6 * 60 : m === g ? ((b - r) / d + 2) * 60 : ((r - g) / d + 4) * 60; };
+/* 별 둘레로 번지는 그늘 */
+let rimmed = null;
+function rimOf(M) {
+  if (rimmed) return rimmed; const n = 300, a = Float32Array.from(M), b = new Float32Array(n * n);
+  for (let p = 0; p < 2; p++) for (const [src, dst, d] of [[a, b, 1], [b, a, n]]) for (let i = 0; i < n * n; i++) { let v = 0; for (let k = -2; k <= 2; k++) v += src[i + k * d] || 0; dst[i] = v / 5; }
+  return rimmed = a.map((v, i) => Math.min(1, v * 2.4) * (1 - M[i]));
+}
 async function sealOf(color) {
   const key = 'seal' + color; if (painted.has(key)) return painted.get(key);
   const [T, S0, E2, E3, SP, G, M] = await lightOf('seal', 300, 300, 4, [1, 1, 1.6, 1, 1.2, 6, 1]), a = lin3(color), top = Math.max(...a), L = a[0] * .21 + a[1] * .72 + a[2] * .07, ex = 1.44 + .5 * L, hue = hueOf(color);
-  const star = L > .5 ? null : lin3(hue > 190 && hue < 290 ? '#e8eaf0' : '#ffc872').map(v => v ** .85 * 1.15), haze = .016 * (1 - top);
+  /* 별은 언제나 금이나 은. 밝은 밀랍이나 금빛 밀랍에서는 별이 묻히니까 더 깊은 금, 은으로 하고 둘레에 눌린 그늘을 줌 */
+  const cool = hue > 190 && hue < 292 && top > Math.min(...a) * 1.12, near = !cool && top > Math.min(...a) * 2 ? Math.max(0, 1 - Math.abs(hue - 42) / 22) * Math.min(1, Math.max(0, (L - .27) / .12)) : 0, x = Math.min(1, Math.max(0, (L - .20) / .34)), deep = Math.max(x * x * (3 - 2 * x), near * .9);
+  const [m0, m1] = (cool ? ['#e8eaf0', '#97a0bf'] : ['#ffc872', '#cd8c2a']).map(h => lin3(h).map(v => v ** .85 * 1.15)), star = m0.map((v, k) => v + (m1[k] - v) * deep), glint = (cool ? [.80, .86, 1] : [1, .80, .46]).map(v => v * .95 * deep), haze = .016 * (1 - top), rim = rimOf(M);
   const c = coat(300, 300, T, S0, .95, (i, o) => {
-    const e = Math.pow(Math.max(0, E2[i] * .8 + E3[i] * .9 * top), 1.22) * 1.18, sp = Math.max(0, SP[i] - haze), m = M[i], g = m > .01 ? Math.pow(G[i], .85) : 0;
-    for (let k = 0; k < 3; k++) { const w = a[k] * e + sp, s = star ? star[k] * g : a[k] * (.34 + .26 * Math.min(3, G[i])) + Math.max(0, G[i] - .4) * .035; o[k] = (w * (1 - m) + s * m) * ex; }
+    const e = Math.pow(Math.max(0, E2[i] * .8 + E3[i] * .9 * top), 1.22) * 1.18, sp = Math.max(0, SP[i] - haze), m = M[i], g = m > .01 ? Math.pow(G[i], .85 + .30 * deep) * (1 + .12 * deep) : 0, hi = m > .01 ? Math.max(0, G[i] - .42) : 0, sink = 1 - (.10 + .50 * deep) * rim[i];
+    for (let k = 0; k < 3; k++) { const w = (a[k] * e + sp) * sink, s = star[k] * g + glint[k] * hi; o[k] = (w * (1 - m) + s * m) * ex; }
   });
   return keep(key, c);
 }
@@ -202,7 +211,7 @@ function letterSheet(l, back = eveSheet) {
   let tm; const fit = () => { text.style.height = 'auto'; text.style.height = text.scrollHeight + 'px'; };
   const text = el('textarea', { class: 'hand text', value: l.desc || '', maxLength: 4000, rows: 1, placeholder: '여기를 눌러서 편지를 써 봐.', 'aria-label': '편지 글', oninput: () => { l.desc = text.value.replace(/\s+$/, ''); fit(); clearTimeout(tm); tm = setTimeout(() => saveList(l), 400); }, onblur: () => refreshList(l) });
   const ids = idsOf(l.id), play = (id = null) => { if (!ids.length) { closeSheet(); show(l.id); return toast('이 플리에 노래를 먼저 담아 줘.'); } closeSheet(); show(l.id); S.from = l.id; if (S.shuffle) remix(id || undefined); drawBands(); playTrack(id || queue()[0]); scrollTo({ top: 0, behavior: 'smooth' }); };
-  const songs = ids.map(id => { const t = S.tracks.get(id); return el('li', {}, el('button', { onclick: () => play(id) }, el('span', {}, t.title), t.artist ? el('i', {}, t.artist) : null)); });
+  const songs = ids.map(id => { const t = S.tracks.get(id); return el('li', {}, el('button', { onclick: () => play(id) }, el('span', {}, t.title), t.artist ? el('i', { class: t.artist.length < 13 ? 'short' : '' }, t.artist) : null)); });
   const word = nameBox(l, 'word'), chip = (ic, label, fn, cls) => el('button', { class: 'chip ' + cls, 'aria-label': label, onclick: fn }, icon(ic));
   const page = paperBox(e, 'page', bowTag(e), el('p', { class: 'date' }, evening(l)), word, line('to', toOf(l), '받는 이', v => { l.to = v; }), text, line('from', fromOf(l), '보내는 이', v => { l.from = v; }),
     el('div', { class: 'orn', 'aria-hidden': 'true' }, icon('star')), songs.length ? el('ol', { class: 'songs' }, ...songs) : null, el('button', { class: 'listen', onclick: () => play() }, icon('play', 's'), '이 판 듣기'));
@@ -249,12 +258,12 @@ async function envelopeDress(l, back) {
     const file = f.files[0]; if (!file) return; const u = URL.createObjectURL(file);
     try { // 캔버스에 다시 그려서 저장하니까 사진에 붙은 위치 정보는 여기서 사라짐
       const { tile, wide } = seamless(await imageFrom(u)), src = tile.toDataURL('image/jpeg', .9), id = uid(); await DB.put('covers', { src, wide }, 'cloth-' + id); own.unshift(id); await DB.put('kv', own, 'cloths');
-      ownCloths.set(id, { im: await imageFrom(src), src, wide }); const b = swatch(id, '넣은 사진', src); swatches.children[0].after(b); e.zoom = 1; size.value = 0; b.click(); b.scrollIntoView({ block: 'nearest', inline: 'center' });
+      ownCloths.set(id, { im: await imageFrom(src), src, wide }); const b = swatch(id, '넣은 사진', src); swatches.children[0].after(b); e.zoom = 1; size.value = 0; home(); b.click(); b.scrollIntoView({ block: 'nearest', inline: 'center' });
     } catch { toast('이 사진은 못 넣었어. 다른 사진으로 해 봐.'); } finally { URL.revokeObjectURL(u); }
   }; f.click(); } }, icon('picture'), el('small', {}, '사진')));
   for (const id of own) { const c = await clothOf(id); if (ownCloths.has(id)) swatches.append(swatch(id, '넣은 사진', c.src)); }
   for (const [id, n] of CLOTHS) swatches.append(swatch(id, n, `img/eve-cloth-${id}.webp`));
-  const size = el('input', { type: 'range', min: -130, max: 130, value: Math.round(Math.log2(e.zoom) * 100), 'aria-label': '무늬 크기', oninput: () => { e.zoom = 2 ** (size.value / 100); draw(); } });
+  const size = el('input', { type: 'range', min: -130, max: 130, value: Math.round(Math.log2(e.zoom) * 100), 'aria-label': '무늬 크기', oninput: () => { if (Math.abs(size.value) < 10) size.value = 0; e.zoom = 2 ** (size.value / 100); home(); draw(); } }), home = () => size.classList.toggle('home', +size.value === 0); home(); // 처음 크기 가까이 가면 딱 붙음
   const drop = el('button', { class: 'txt', onclick: async () => {
     const id = e.cloth; if (S.lists.some(x => x !== l && x.env?.cloth === id)) return toast('다른 편지가 쓰고 있는 사진이야.');
     own.splice(own.indexOf(id), 1); await DB.put('kv', own, 'cloths').catch(() => {}); await DB.del('covers', 'cloth-' + id).catch(() => {}); ownCloths.delete(id); const c = envOf({ eve: l.eve }).cloth; if (l.env?.cloth === id) { l.env = { ...l.env, cloth: c }; saveList(l); }

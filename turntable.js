@@ -104,7 +104,7 @@ float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 vec2 hh(vec2 q){return vec2(h(q),h(q+37.7));}
 float vn(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 q){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*vn(q);q=mat2(1.6,1.2,-1.2,1.6)*q+3.1;a*=.5;}return v;}
-// 밤: 3 달빛, 4 촛불, 5 별빛, 6 비, 7 눈
+// 밤: 3 달빛, 4 촛불, 5 별빛, 6 비
 vec3 moon(vec2 q){float d=length((q-vec2(.16,.20))*vec2(.95,.70));float c=fb(q*1.15+vec2(tm*.020,-tm*.007)+fb(q*1.6-tm*.012)*.8);float v=.07+1.40*exp(-d*d*2.3)+.16*exp(-d*1.6);v*=mix(.62,1.14,smoothstep(.28,.62,c));return vec3(v)*mix(vec3(1.04,1.01,.96),vec3(.80,.94,1.20),smoothstep(.05,.8,d));}
 vec3 candle(vec2 q){vec2 o=vec2(1.02,.06)+vec2(sin(tm*2.3)*.006,sin(tm*3.1+1.)*.005);vec2 e=q-o;float a=atan(e.y,e.x);float d=length(e)*(1.+.025*sin(a*3.+tm*1.9)+.018*sin(a*7.-tm*2.7));return vec3(.05+1.75*exp(-d*d*1.55)+.42*exp(-d*2.4));}
 vec3 stars(vec2 q){vec2 c=vec2(.446,.640),e=q-c;float r=length(e),a=atan(e.y,e.x),t=tm*.018;vec3 v=vec3(0.);
@@ -113,19 +113,14 @@ vec3 stars(vec2 q){vec2 c=vec2(.446,.640),e=q-c;float r=length(e),a=atan(e.y,e.x
  for(int L=0;L<3;L++){float S=L==0?7.:L==1?13.:24.;vec2 g=k*S+float(L)*19.3,i=floor(g),f=fract(g);vec2 o=.2+.6*hh(i);float m=h(i+7.);if(m>(L==0?.52:L==1?.42:.45)){vec2 d=(f-o)/S;float R=L==0?.0058:L==1?.0034:.0021;R*=.7+.6*h(i+3.);float w=.78+.22*sin(tm*(.6+1.6*h(i+5.))+m*40.);float s=exp(-dot(d,d)/(R*R));if(L==0){vec2 b=abs(d);s+=.55*(exp(-b.x/.011-b.y*b.y/(.0009*.0009*2.2))+exp(-b.y/.011-b.x*b.x/(.0009*.0009*2.2)));}
   float hu=h(i+11.);vec3 co=hu<.45?vec3(1.,.93,.80):hu<.78?vec3(.78,.88,1.):vec3(1.,.76,.84);v+=co*s*w*(L==0?1.6:L==1?1.25:.8);}}
  return v;}
-vec3 rain(vec2 q){vec2 u=vec2(q.x*.97+q.y*.16,q.y*.99-q.x*.12);float d=length((q-vec2(.16,.22))*vec2(.92,.68)),d2=length((q-vec2(.98,.78))*vec2(.9,.8));vec3 v=vec3(.24,.46,.74)*(.20+.62*exp(-d*d*1.7)+.34*exp(-d2*d2*2.2));
- // 창밖에 번진 거리 불빛
- for(int i=0;i<12;i++){float k=float(i),an=k*2.4+.5;vec2 o=vec2(.446,.640)+vec2(cos(an),sin(an))*vec2(.60,.66)*(.92+.20*h(vec2(k,8.)));float R=.045+.060*h(vec2(k,2.)),D=length(q-o);float m=smoothstep(R,R*.72,D)*(.62+.38*smoothstep(R*.3,R*.9,D))+.35*exp(-D*D/(R*R*4.));vec3 c=mod(k,3.)<.5?vec3(1.25,.66,.26):mod(k,3.)<1.5?vec3(1.05,.40,.36):vec3(.30,.72,.86);v+=c*m*(.34+.26*h(vec2(k,5.)))*(.94+.06*sin(tm*.5+k*2.));}
+vec3 rain(vec2 q){vec2 u=vec2(q.x*.97+q.y*.16,q.y*.99-q.x*.12);float d=length((q-vec2(.16,.22))*vec2(.92,.68)),d2=length((q-vec2(.98,.78))*vec2(.9,.8));vec3 v=vec3(.24,.46,.76)*(.17+.70*exp(-d*d*1.8)+.26*exp(-d2*d2*2.2));
  float s=0.,b=0.;
  for(int L=0;L<2;L++){float S=L==0?11.:21.;vec2 g=u*vec2(S,S*.66)+float(L)*7.7,i=floor(g),f=fract(g);vec2 o=.2+.6*hh(i);vec2 e=(f-o)/vec2(S,S*.66);float R=(L==0?.0088:.0048)*(.5+.8*h(i+2.))*step(.42,h(i+6.));float D=length(e*vec2(1.,.84)+vec2(0.,.0012))/max(R,.0005);b+=exp(-D*D*1.9)*.62;s+=exp(-pow(D-1.35,2.)*5.)*.16;}
  for(int L=0;L<3;L++){float S=L==0?4.:L==1?7.:11.;float i=floor(u.x*S+float(L)*3.3),sp=(.09+.15*h(vec2(i,3.+float(L))))*(1.+.25*float(L));float x0=(i+.2+.6*h(vec2(i,9.)))/S-float(L)*3.3/S;float y=mod(tm*sp+h(vec2(i,1.))*2.8,2.8)-.6;float wob=.010*sin(u.y*13.+i*5.)+.0035*sin(u.y*47.+i);float X=u.x-x0-wob,Y=u.y-y,z=1.-.22*float(L);
   float D=length(vec2(X,Y*(Y>0.?1.:.50)))/(.0105*z);b+=exp(-D*D*2.)*1.05;s+=exp(-pow(D-1.4,2.)*4.)*.20;float tr=step(Y,0.)*smoothstep(-.95,-.04,Y);b+=exp(-X*X/(.0027*.0027*z))*tr*.55;s+=(exp(-pow((X-.0070)/.0030,2.))+exp(-pow((X+.0070)/.0030,2.)))*tr*.20;}
  return v*(1.-min(s,.7))*(1.+b*1.25)+vec3(.62,.80,1.)*b*.16;}
-vec3 snow(vec2 q){float d=length((q-vec2(.14,.18))*vec2(.92,.68));vec3 v=vec3(1.02,.99,.96)*(.86*exp(-d*d*2.2))+vec3(.55,.80,1.20)*.13;float b=0.;
- for(int L=0;L<5;L++){float l=float(L),S=3.4+l*2.5;vec2 u=q+vec2(tm*(.010+.005*l)+.022*sin(tm*.42+l*2.+q.y*2.6),-tm*(.034+.013*l));vec2 g=u*S+l*11.3,i=floor(g),f=fract(g);vec2 o=.25+.5*hh(i);float R=(.0210-.0036*l)*(.55+.75*h(i+4.));float D=length((f-o)/S)/R;b+=smoothstep(1.25,.45,D)*(.16+.13*l)*step(.38,h(i+8.));}
- return v+vec3(.94,.98,1.08)*b*(.22+1.25*exp(-d*d*1.2));}
 void main(){vec2 q=p;vec3 g;
- if(mode>2.5){g=mode<3.5?moon(q):mode<4.5?candle(q):mode<5.5?stars(q):mode<6.5?rain(q):snow(q);}
+ if(mode>2.5){g=mode<3.5?moon(q):mode<4.5?candle(q):mode<5.5?stars(q):rain(q);}
  else if(mode<.5){q-=vec2(sun*.05,sun*.03);float v=0.;
   v=max(v,branch(q,vec2(1.12,-.16),2.62,.98,.20,.010,1.)*.92);
   v=max(v,branch(q,vec2(.52,-.24),1.98,.80,-.26,.016,17.)*.78);
@@ -150,7 +145,6 @@ void main(){vec2 q=p;vec3 g;
     { m: 4, A: [.022, .017, .014], C: [.86, .455, .185], M: [0, 0, 0], pool: 1, fps: 20 },
     { m: 5, A: [.017, .018, .036], C: [.050, .036, .030], M: [.40, .42, .56], pool: 0, fps: 12 },
     { m: 6, A: [.014, .019, .029], C: [.060, .042, .028], M: [.300, .300, .320], pool: 0, fps: 24 },
-    { m: 7, A: [.018, .022, .032], C: [.050, .036, .026], M: [.205, .232, .285], pool: 0, fps: 24 },
   ];
   let nm = 0, N0 = NIGHTS[0], clock = 0, drew = 0;
   const mixN = { A: [...N0.A], C: [...N0.C], M: [...N0.M], pool: 0 };

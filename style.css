@@ -11,6 +11,10 @@
 @font-face{font-family:Diph;src:url(fonts/ko-diphylleia.woff2) format("woff2");font-display:swap;}
 @font-face{font-family:Elite;src:url(fonts/en-elite.woff2) format("woff2");font-display:swap;unicode-range:U+0-24F,U+2010-2027,U+2030-205E,U+20A0-20CF,U+2122;}
 @font-face{font-family:Coding;src:url(fonts/ko-coding.woff2) format("woff2");font-display:swap;size-adjust:103%;}
+@font-face{font-family:Amor;src:url(fonts/en-amor.woff2) format("woff2");font-display:swap;unicode-range:U+21-24F,U+2010-2027,U+2030-205E,U+20A0-20CF,U+2122,U+266D,U+266F;}
+@font-face{font-family:Vultum;src:url(fonts/en-vultum.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0-24F,U+2010-2027,U+2030-205E,U+20A0-20CF,U+2122,U+266D,U+266F;}
+@font-face{font-family:Vultum;src:url(fonts/en-vultum-bold.woff2) format("woff2");font-weight:600 700;font-display:swap;unicode-range:U+0-24F,U+2010-2027,U+2030-205E,U+20A0-20CF,U+2122,U+266D,U+266F;}
+@font-face{font-family:Memo;src:url(fonts/ko-memo.woff2) format("woff2");font-display:swap;}
 :root:not([data-font=base]){font-synthesis-weight:none}
 :root{color-scheme:light;
   --floor:#e1ded7; --ink:#1b1a18; --soft:#5f5b53; --line:rgba(27,26,24,.14); --sheet:#edebe5; --field:#fff; --lamp:#d8400f; --bad:#b3261e;
@@ -206,7 +210,6 @@ textarea::placeholder{color:var(--soft);opacity:.75}
 .act:active span{background:var(--line)}
 
 /* ───────── EVE. 서랍에 꽂힌 편지 ───────── */
-:root{--serif:Fell,Song,Batang,serif;--hand:Garam,Batang,serif}
 .drawer{display:block;position:relative;width:100%;margin-top:14px}
 .drawer:active .front{transform:translateY(2px)}
 .well{display:block;position:relative;overflow:hidden;height:96px}
@@ -219,7 +222,7 @@ textarea::placeholder{color:var(--soft);opacity:.75}
 .envcv{display:block;width:116.352%;height:auto;margin:-8.176%}
 .front{display:block;position:relative;z-index:9;container-type:inline-size;width:104.35%;aspect-ratio:1296/382;margin:-2.2% -2.17% 0;background:url(img/eve-drawer-day.webp) 0 0/100% 100% no-repeat;transition:transform .12s}
 .night .front{background-image:url(img/eve-drawer-night.webp)}
-.plate{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);font:400 3.9cqw/1 var(--serif);letter-spacing:.26em;text-indent:.26em;color:#4a3426}
+.plate{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);font:400 3.9cqw/1 Fell,serif;letter-spacing:.26em;text-indent:.26em;color:#4a3426}
 .chest{margin-top:4px}
 .chest .well.open{height:auto;padding-top:28px}
 .slot{position:relative;display:block;width:100%;height:var(--gap,66px);transition:transform .23s cubic-bezier(.2,.8,.25,1)}
@@ -229,15 +232,15 @@ textarea::placeholder{color:var(--soft);opacity:.75}
 /* 책 차례처럼: 그해의 단어 ... 연도 */
 .index{list-style:none;margin:12px 2px 0}
 .index button{display:grid;grid-template-columns:auto minmax(16px,1fr) auto;align-items:baseline;column-gap:10px;width:100%;padding:11px 0 12px;text-align:left}
-.index strong{font:400 22px/1.3 var(--serif);max-width:58vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.index strong{font:400 22px/1.3 var(--f);max-width:58vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .index i{align-self:end;height:3px;margin-bottom:9px;background:radial-gradient(circle,var(--soft) .75px,#0000 1.1px) 0 50%/7px 3px round;opacity:.55}
-.index b{font:400 18px/1.3 var(--serif);color:var(--soft);font-variant-numeric:tabular-nums}
-.index span{grid-column:1/-1;font:400 14px/1.5 var(--hand);color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
-.slim{display:flex;align-items:center;justify-content:center;gap:6px;margin:12px auto -4px;min-height:44px;padding:0 18px;font:400 15px/1 var(--hand);color:var(--soft)}
-.eve .mid{font-family:var(--hand);text-align:center;margin:22px 0 4px}
-.eve .bar h2{font:400 22px/1.3 var(--serif);letter-spacing:0}
-.eve .ink{font:400 17px/1 var(--serif)}
-.eve .word{display:block;width:100%;padding:0;border:0;border-radius:0;background:none;text-align:center;font:400 34px/1.3 var(--serif);color:var(--ink)}
+.index b{font:400 18px/1.3 var(--f);color:var(--soft);font-variant-numeric:tabular-nums}
+.index span{grid-column:1/-1;font:400 14px/1.5 var(--f);color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
+.slim{display:flex;align-items:center;justify-content:center;gap:6px;margin:12px auto -4px;min-height:44px;padding:0 18px;font:400 15px/1 var(--f);color:var(--soft)}
+.eve .mid{font-family:var(--f);text-align:center;margin:22px 0 4px}
+.eve .bar h2{font:400 22px/1.3 var(--f);letter-spacing:0}
+.eve .ink{font:400 17px/1 var(--f)}
+.eve .word{display:block;width:100%;padding:0;border:0;border-radius:0;background:none;text-align:center;font:400 34px/1.3 var(--f);color:var(--ink)}
 .word:focus,.hand:focus{outline:0}
 
 /* 꺼낸 봉투 */
@@ -249,7 +252,7 @@ textarea::placeholder{color:var(--soft);opacity:.75}
 .stage>.l4{transform-origin:50% 9.77%}
 .l2{position:absolute;left:7.7%;right:7.7%;top:3%;bottom:0;clip-path:inset(-400px -40px 0 -40px)}
 .under{text-align:center;padding-top:20px;transition:opacity .25s}
-.under .meta{font:400 15px/1.5 var(--hand);margin-top:0}
+.under .meta{font:400 15px/1.5 var(--f);margin-top:0}
 .under .acts{text-align:left;margin-top:22px}
 .under .ink{min-height:56px;margin-right:8px;padding:0 20px;justify-content:center}
 .opening .bar,.opening .under{opacity:0;pointer-events:none;transition:opacity .25s}
@@ -263,18 +266,18 @@ textarea::placeholder{color:var(--soft);opacity:.75}
 .paper.bow::after,.paper.none::after{content:"";position:absolute;inset:14px;border:1px solid rgba(178,128,70,.62);outline:1px solid rgba(178,128,70,.28);outline-offset:-5px;pointer-events:none}
 .paper>*{position:relative;z-index:1}
 canvas.bow{position:absolute;z-index:2;left:calc(50% - var(--b)*.516);top:calc(15.3px*var(--b)/136px - var(--b)*.19);width:var(--b);height:auto;pointer-events:none}
-.paper .date{font:400 14.5px/1.5 var(--hand);color:#8a6d58;letter-spacing:.02em}
+.paper .date{font:400 14.5px/1.5 var(--f);color:#8a6d58;letter-spacing:.02em}
 .paper.folded{--e:22px;--w:36.5px;--o:-7.5px;--b:102px;min-height:260px;padding:66px 30px 0}
 .paper.folded.bow,.paper.folded.none{--e:0px}
-.paper.folded .date{font-size:11.5px}.paper.folded .word{font:400 31px/1.25 var(--serif);color:#5b1420}
+.paper.folded .date{font-size:11.5px}.paper.folded .word{font:400 31px/1.25 var(--f);color:#5b1420}
 dialog.letter{inset:0;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border-radius:0;background:var(--cloth,none) 50% 0/var(--cs,240px) auto #3a2a22;animation:spread .24s ease-out!important}
 .letter #sheetIn{display:grid;align-items:center;min-height:100%}
 .night dialog.letter{box-shadow:inset 0 0 0 100vmax rgba(12,7,4,.34)}
 .paper.page{width:min(calc(100% - 20px),440px);min-height:min(100dvh - 104px - env(safe-area-inset-top) - env(safe-area-inset-bottom),780px);margin:calc(env(safe-area-inset-top) + 62px) auto calc(env(safe-area-inset-bottom) + 42px);padding:84px 58px 60px;display:flex;flex-direction:column;animation:unfold .46s cubic-bezier(.2,.8,.25,1)}
 @keyframes unfold{from{transform:translateY(90px) scale(.86)}}
 @keyframes spread{from{opacity:0}}
-.page .word{display:block;width:100%;padding:0;border:0;border-radius:0;background:none;text-align:center;font:400 42px/1.24 var(--serif);color:var(--tint);margin:2px 0 14px}
-.hand{display:block;width:100%;margin:0;padding:0;border:0;border-radius:0;background:none;color:#33241d;font:400 16px/1.86 var(--hand)}
+.page .word{display:block;width:100%;padding:0;border:0;border-radius:0;background:none;text-align:center;font:400 42px/1.24 var(--f);color:var(--tint);margin:2px 0 14px}
+.hand{display:block;width:100%;margin:0;padding:0;border:0;border-radius:0;background:none;color:#33241d;font:400 16px/1.86 var(--f)}
 .hand.to{margin-bottom:4px}.hand.from{text-align:right;margin-top:8px}
 textarea.hand{overflow:hidden;resize:none;min-height:60px}
 textarea.hand::placeholder{color:#8a6d58;opacity:.7}
@@ -284,11 +287,12 @@ textarea.hand::placeholder{color:#8a6d58;opacity:.7}
 .orn svg{width:13px;height:13px}
 .songs{list-style:none;counter-reset:s;margin-bottom:26px}
 .songs li{counter-increment:s}
-.songs button{display:grid;grid-template-columns:22px minmax(0,1fr) auto;column-gap:0;align-items:baseline;width:100%;padding:7px 0;text-align:left;font:400 15px/1.35 var(--hand);color:#33241d}
-.songs button::before{content:counter(s);font-size:13px;color:#8a6d58}
-.songs i{font-style:normal;font-size:13.5px;color:#8a6d58;max-width:34vw;padding-left:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.songs button{display:flex;align-items:baseline;width:100%;padding:7px 0;text-align:left;font:400 15px/1.35 var(--f);color:#33241d}
+.songs button::before{flex:none;width:22px;content:counter(s);font-size:13px;color:#8a6d58}
+.songs i{font-style:normal;font-size:13.5px;color:#8a6d58;flex:0 9 auto;min-width:52px;margin-left:auto;padding-left:12px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.songs i.short{flex-shrink:0}
 .songs button:active span{color:var(--tint)}
-.listen{align-self:center;margin-top:auto;display:flex;align-items:center;gap:7px;min-height:46px;padding:0 26px 0 20px;border-radius:23px;background:var(--tint);color:#fff4e2;font:400 16.5px/1 var(--serif);box-shadow:0 2px 5px rgba(60,20,10,.32),inset 0 1px 0 rgba(255,255,255,.16)}
+.listen{align-self:center;margin-top:auto;display:flex;align-items:center;gap:7px;min-height:46px;padding:0 26px 0 20px;border-radius:23px;background:var(--tint);color:#fff4e2;font:400 16.5px/1 var(--f);box-shadow:0 2px 5px rgba(60,20,10,.32),inset 0 1px 0 rgba(255,255,255,.16)}
 .listen:active{opacity:.85}
 .chip{position:absolute;z-index:3;top:calc(env(safe-area-inset-top) + 10px);width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#fdf6e8;color:#1b1a18;box-shadow:0 2px 6px rgba(20,8,4,.35)}
 .chip.back{left:12px;margin:0}.chip.more{right:12px}
@@ -309,7 +313,7 @@ textarea.hand::placeholder{color:#8a6d58;opacity:.7}
 .putin .year{left:35%}
 .putin.in .filed{transform:translateY(240px)}
 .putin:active .front{transform:translateY(2px)}
-.go{display:block;margin:6px 0 -4px;font:400 16px/1.6 var(--hand);color:var(--soft)}
+.go{display:block;margin:6px 0 -4px;font:400 16px/1.6 var(--f);color:var(--soft)}
 
 /* 봉투 꾸미기 */
 .preview{width:72%;margin:16px auto 18px}
@@ -324,9 +328,10 @@ textarea.hand::placeholder{color:#8a6d58;opacity:.7}
 .add svg{width:21px;height:21px}.add small{font-size:12px;line-height:1.3}
 .swatch[aria-pressed=true]{box-shadow:0 0 0 2.5px var(--sheet),0 0 0 4px var(--ink)}
 .zoomer{color:var(--soft)}.zoomer .txt{margin:-12px 0;padding-left:4px;white-space:nowrap}
-.zoomer input{flex:1;min-width:0;height:36px;background:none;-webkit-appearance:none;appearance:none}
+.zoomer input{flex:1;min-width:0;height:36px;background:linear-gradient(var(--soft),var(--soft)) 50%/1.5px 13px no-repeat;-webkit-appearance:none;appearance:none}
 .zoomer input::-webkit-slider-runnable-track{height:2px;background:var(--line);border-radius:1px}
 .zoomer input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-10px;border-radius:50%;background:var(--ink)}
+.zoomer input.home::-webkit-slider-thumb{box-shadow:0 0 0 3px var(--sheet),0 0 0 4.5px var(--ink)}
 .zoomer input::-moz-range-track{height:2px;background:var(--line)}
 .zoomer input::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:var(--ink)}
 .trio button{flex:1;min-height:40px;border-radius:20px}
@@ -370,10 +375,22 @@ h3{font-weight:600;font-size:15px;margin:24px 0 10px}
 .ray img{display:block;width:100%;height:100%}
 .night .rays:not(.dusks) .ray span{filter:brightness(.82)}
 .seg.bare3{grid-template-columns:repeat(3,1fr);margin:0;padding:0;border:0;gap:6px}
-.faces{border-top:1px solid var(--line)}
-.face{display:grid;grid-template-columns:auto 1fr 16px;align-items:center;gap:14px;width:100%;min-height:54px;text-align:left;border-bottom:1px solid var(--line)}
-.face span{font-size:18px}.face small{font-size:16px;color:var(--soft);text-align:right}
-.face svg{opacity:0}.face[aria-pressed=true] svg{opacity:1}
+.light button{display:flex;align-items:center;justify-content:center;gap:5px}
+.light svg{display:none;width:13px;height:13px;margin-right:-4px;transition:transform .24s}.light [aria-pressed=true] svg{display:block}
+.light [aria-expanded=true] svg,.bin[aria-expanded=true] svg{transform:rotate(180deg)}
+.fold{display:grid;grid-template-rows:0fr;margin:0 -6px;transition:grid-template-rows .28s cubic-bezier(.3,.8,.3,1)}
+.fold.open{grid-template-rows:1fr}
+.fold>div{min-height:0;overflow:hidden}.fold .rays{padding:16px 6px 4px;opacity:0;transition:opacity .2s}.fold.open .rays{opacity:1}
+.bin{display:flex;align-items:center;gap:8px;width:100%;min-height:50px;text-align:left;font-size:15px;border-bottom:1px solid var(--line)}
+.bin span{flex:1}.bin small{font-size:14px;color:var(--soft)}.bin svg{color:var(--soft);transition:transform .24s}
+.bin+.fold .rays{padding-bottom:16px}
+.faces{border-top:1px solid var(--line);container-type:inline-size}
+.face{display:grid;grid-template-columns:minmax(0,1fr) 16px;align-items:center;gap:1px 14px;width:100%;padding:12px 0 13px;text-align:left;border-bottom:1px solid var(--line)}
+.face b{font-weight:400;font-size:13px;line-height:1.5;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.face span{grid-column:1/-1;font-size:min(17px,4.55cqw);line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.face .ko{font-size:min(15.5px,4.4cqw)}
+.face svg{opacity:0}.face[aria-pressed=true] svg{opacity:1}.face[aria-pressed=true] b{color:var(--ink)}
+.own{position:relative}.own .face b{padding-right:44px}.own .txt{position:absolute;right:30px;top:0;margin:0;padding:11px 0 9px 14px;font-weight:400;font-size:13px;color:var(--soft)}
+.putfont{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:58px;font-size:15px}
 
 /* 재킷 꾸미기 */
 .dress{padding:14px 0 0}

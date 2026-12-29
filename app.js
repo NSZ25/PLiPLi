@@ -688,7 +688,7 @@ new ResizeObserver(layout).observe($('#hero')); addEventListener('resize', layou
     for (const t of tracks) S.tracks.set(t.id, t);
     S.lists = lists.sort((a, b) => a.made - b.made);
     await Promise.all(tracks.map(async t => { const c = await DB.get('covers', t.id).catch(() => null); if (c) covers.set(t.id, c); }));
-    await loadJackets();
+    await loadJackets(); await readOwnFonts();
     if (st) {
       const okList = l => l === 'all' || S.lists.some(x => x.id === l);
       S.view = okList(st.view) ? st.view : 'all'; S.from = okList(st.from) ? st.from : 'all';
