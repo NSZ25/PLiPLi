@@ -35,7 +35,7 @@ function labelPic(l) {
 }
 
 /* ───────── 플리 하나를 꺼내 보는 창. 이름과 설명은 그 자리에서 바로 고침 ───────── */
-const topbar = (title, back, more) => el('div', { class: 'bar' }, back ? el('button', { class: 'round back', 'aria-label': '뒤로', onclick: back }, icon('down')) : null, el('h2', {}, title), more ? el('button', { class: 'round more', 'aria-label': '더 보기', onclick: more }, icon('more')) : null);
+const topbar = (title, back, more) => el('div', { class: 'bar' }, back ? el('button', { class: 'round back', 'aria-label': '뒤로', onclick: () => goBack(back) }, icon('down')) : null, el('h2', {}, title), more ? el('button', { class: 'round more', 'aria-label': '더 보기', onclick: more }, icon('more')) : null);
 const sleeve = (src, cls = '', ...kids) => el('span', { class: 'jacket ' + cls }, el('img', { alt: '', src }), ...kids);
 const yearTab = y => el('span', { class: 'year' }, String(y));
 
@@ -134,11 +134,11 @@ async function dressSheet(l, back) {
     cancelAnimationFrame(due); const c = el('canvas', { width: 900, height: 900 }); paintJacket(c, st, im); const j = { src: c.toDataURL('image/jpeg', .88) }, keep = { x: st.x, y: st.y, z: st.z, tone: st.tone, words: st.words, src, seed };
     if (!src && seed === null) keep.src = covers.get(first.id).src;
     try { await DB.put('covers', j, 'list-' + l.id); await DB.put('covers', keep, 'raw-' + l.id); } catch { return toast('재킷을 저장하지 못했어. 폰 저장 공간을 확인해 줘.'); }
-    jackets.set(l.id, j); if (st.label) l.label = st.label; else delete l.label; await saveList(l); refreshList(l); back(); toast('재킷 저장했어.');
+    jackets.set(l.id, j); if (st.label) l.label = st.label; else delete l.label; await saveList(l); refreshList(l); goBack(back); toast('재킷 저장했어.');
   };
   openSheet(topbar('재킷 꾸미기', back), el('div', { class: 'dress' }, disc), el('div', { class: 'zoom' }, icon('minus', 's'), zoom, icon('plus', 's')),
     el('div', { class: 'btns two' }, el('button', { class: 'ghost', onclick: choose }, '사진 고르기'), el('button', { class: 'ghost', onclick: () => { const s = seedOf(uid()); fresh(pattern(s), null, s); } }, '무늬 넣기')),
     seg('색감', 'tone', TONES), seg('이름', 'words', WORDS), el('div', { class: 'dots', role: 'group', 'aria-label': '판 라벨 색' }, el('span', {}, '라벨'), dot(null), ...LABELS.map(dot)),
-    el('div', { class: 'btns stick' }, ...[jackets.has(l.id) || l.label ? el('button', { class: 'ghost', onclick: async () => { for (const k of ['list-', 'raw-']) await DB.del('covers', k + l.id).catch(() => {}); jackets.delete(l.id); delete l.label; saveList(l); refreshList(l); back(); toast('원래 재킷으로 돌려놨어.'); } }, '처음으로') : null, el('button', { class: 'ink', onclick: save }, '저장')].filter(Boolean)));
+    el('div', { class: 'btns stick' }, ...[jackets.has(l.id) || l.label ? el('button', { class: 'ghost', onclick: async () => { for (const k of ['list-', 'raw-']) await DB.del('covers', k + l.id).catch(() => {}); jackets.delete(l.id); delete l.label; saveList(l); refreshList(l); goBack(back); toast('원래 재킷으로 돌려놨어.'); } }, '처음으로') : null, el('button', { class: 'ink', onclick: save }, '저장')].filter(Boolean)));
   draw();
 }

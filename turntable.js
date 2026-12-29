@@ -225,7 +225,7 @@ void main(){vec2 q=p;vec3 g;
     for (const [k, v] of [['night', 4], ['rec', 3.6], ['look', 5], ['lamp', 7], ['sun', .6], ['pit', 38]]) s[k] = go(s[k], to[k], v);
     for (const k of ['A', 'C', 'M']) mixN[k] = mixN[k].map((v, i) => go(v, N0[k][i], 3.2, .0004)); mixN.pool = go(mixN.pool, N0.pool, 3.2, .002);
     if (s.night > .5 && N0.fps && s.spin && !still.matches) { clock += dt; if (t - drew > 1000 / N0.fps) { drew = t; full = true; } } // 노래가 나올 때만 천천히 움직임
-    s.mixc = go(s.mixc, front, 4.5); s.press = s.press.map((v, i) => go(v, to.press[i], 26, .01));
+    s.mixc = go(s.mixc, front, 4.5); s.press = s.press.map((v, i) => go(v, to.press[i], to.press[i] ? 30 : 9, .01));
     if (Math.abs(s.spin - to.spin) > .01) mv = true; s.spin += (to.spin - s.spin) * (1 - Math.exp(-dt * (to.spin ? 2.2 : 1.7))); if (Math.abs(s.spin) < .012 && !to.spin) s.spin = 0;
     if (!still.matches) s.rot = (s.rot + s.spin * dt * 3.4907 * speed) % (Math.PI * 2); // 33과 1/3 회전
     // 톤암: 멀리 갈 때는 들어서 옮기고 내려놓음

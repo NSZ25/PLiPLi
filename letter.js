@@ -128,13 +128,17 @@ function drawerButton() {
 }
 const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const firstLine = l => (l.desc || '').split('\n').find(s => s.trim()) || '';
+/* 서랍에서 봉투를 살짝 들어 올렸다가 앞으로 꺼냄 */
+let pulling = false;
+const slotOf = l => sheetIn.querySelector(`.slot[data-id="${l.id}"]`);
+function pull(l) { const b = slotOf(l); if (!b || still()) return envelopeSheet(l); if (pulling) return; pulling = true; b.classList.add('up'); setTimeout(() => { pulling = false; if (b.isConnected && sheet.open) withTurn({ way: 'zoom', from: b.querySelector('.envcv'), to: () => sheetIn.querySelector('.stage>.envcv') }, () => envelopeSheet(l)); }, 130); }
 function eveSheet() {
   const e = eves();
   const well = el('div', { class: 'well open', style: `--gap:${e.length > 4 ? Math.max(38, 264 / e.length) : 66}px` }, ...e.map((l, i) => {
-    const b = el('button', { class: 'slot', 'aria-label': `${l.eve} ${l.name} 꺼내기`, onclick: () => { b.classList.add('up'); setTimeout(() => envelopeSheet(l), still() ? 0 : 230); } }, filed(l, i, e.length)); return b;
+    const b = el('button', { class: 'slot', 'aria-label': `${l.eve} ${l.name} 꺼내기`, 'data-id': l.id, onclick: () => pull(l) }, filed(l, i, e.length)); return b;
   }));
   openSheet(topbar('', listSheet), el('div', { class: 'chest' + (e.length ? '' : ' none') }, well, drawerFront()),
-    e.length ? el('ol', { class: 'index' }, ...[...e].reverse().map(l => el('li', {}, el('button', { onclick: () => envelopeSheet(l) }, el('strong', {}, l.name), el('i'), el('b', {}, String(l.eve)), firstLine(l) ? el('span', {}, firstLine(l)) : null))))
+    e.length ? el('ol', { class: 'index' }, ...[...e].reverse().map(l => el('li', {}, el('button', { onclick: () => pull(l) }, el('strong', {}, l.name), el('i'), el('b', {}, String(l.eve)), firstLine(l) ? el('span', {}, firstLine(l)) : null))))
       : el('p', { class: 'sub mid' }, '매년 이브에 고른 플리를 편지로 접어서 꽂아 두는 서랍이야.'),
     el('button', { class: 'slim', onclick: chooseForEve }, icon('plus', 's'), '플리 꽂기'));
   sheet.classList.add('eve');
@@ -156,7 +160,7 @@ function slotSheet(l, back) {
   dial.addEventListener('scroll', () => { const v = lo + Math.round(dial.scrollLeft / STEP); set(v); if (v > hi) dial.scrollTo({ left: (hi - lo) * STEP }); }, { passive: true });
   dial.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (d) { e.preventDefault(); turn(y + d); } });
   let done = false; const card = el('span', { class: 'filed' }, tab, cv);
-  const put = () => { if (done) return; done = true; l.eve = y; saveList(l); refreshList(l); box.classList.add('in'); setTimeout(eveSheet, still() ? 0 : 520); };
+  const put = () => { if (done) return; done = true; l.eve = y; saveList(l); refreshList(l); box.classList.add('in'); setTimeout(() => withTurn({ way: 'fade' }, eveSheet), still() ? 0 : 520); };
   const box = el('button', { class: 'putin', 'aria-label': `「${l.name}」 EVE에 꽂기`, onclick: put }, el('span', { class: 'well' }, card), drawerFront(), el('span', { class: 'go' }, l.eve ? '눌러서 다시 꽂기' : '눌러서 꽂기'));
   openSheet(topbar('', back), el('div', { class: 'dialbox' }, dial), nameBox(l, 'word'), box); sheet.classList.add('eve');
   set(y); dial.scrollLeft = (y - lo) * STEP;
@@ -168,7 +172,8 @@ function envelopeSheet(l, back = eveSheet) {
   const again = () => envelopeSheet(l, back), cv = envelopeCanvas(l), stage = el('div', { class: 'stage' }, yearTab(l.eve), cv); let busy = false;
   const act = (ic, text, fn) => el('button', { class: 'act', onclick: fn }, el('span', {}, icon(ic)), text);
   const open = async () => { if (busy) return; busy = true; if (!still()) await unseal(l, stage, cv).catch(() => {}); if (sheet.open && stage.isConnected) letterSheet(l, again); };
-  openSheet(topbar('', back, () => letterMore(l, again)), el('button', { class: 'touch', 'aria-label': '편지 열기', onclick: open }, stage), el('div', { class: 'under' }, nameBox(l, 'word'), el('p', { class: 'meta' }, songsText(l)),
+  const away = () => back === eveSheet ? withTurn({ way: 'zoomback', from: cv, to: () => slotOf(l)?.querySelector('.envcv') }, eveSheet) : back();
+  openSheet(topbar('', away, () => letterMore(l, again)), el('button', { class: 'touch', 'aria-label': '편지 열기', onclick: open }, stage), el('div', { class: 'under' }, nameBox(l, 'word'), el('p', { class: 'meta' }, songsText(l)),
     el('div', { class: 'acts' }, el('button', { class: 'ink', onclick: open }, '편지 열기'), act('envelope', '봉투', () => envelopeDress(l, again)), act('drawer', '연도', () => slotSheet(l, again)))));
   sheet.classList.add('eve');
 }
@@ -216,7 +221,7 @@ function letterSheet(l, back = eveSheet) {
   const page = paperBox(e, 'page', bowTag(e), el('p', { class: 'date' }, evening(l)), word, line('to', toOf(l), '받는 이', v => { l.to = v; }), text, line('from', fromOf(l), '보내는 이', v => { l.from = v; }),
     el('div', { class: 'orn', 'aria-hidden': 'true' }, icon('star')), songs.length ? el('ol', { class: 'songs' }, ...songs) : null, el('button', { class: 'listen', onclick: () => play() }, icon('play', 's'), '이 판 듣기'));
   page.style.setProperty('--tint', tint);
-  openSheet(chip('down', '뒤로', back, 'back'), chip('more', '더 보기', () => letterMore(l, again), 'more'), page); sheet.classList.add('letter');
+  openSheet(chip('down', '뒤로', () => goBack(back), 'back'), chip('more', '더 보기', () => letterMore(l, again), 'more'), page); sheet.classList.add('letter');
   clothOf(e.cloth).then(c => { if (page.isConnected) { sheet.style.setProperty('--cloth', `url("${c.src}")`); sheet.style.setProperty('--cs', c.im.width * c.w * e.zoom + 'px'); } }).catch(() => {});
   requestAnimationFrame(fit); document.fonts.ready.then(fit);
 }
@@ -251,7 +256,7 @@ function seamless(im) {
 async function envelopeDress(l, back) {
   const e = envOf(l), own = await DB.get('kv', 'cloths').catch(() => null) || [], cv = el('canvas', { width: 370 * sharp(), height: 266 * sharp(), class: 'envcv' }), preview = el('div', { class: 'preview' }, cv); let due = 0;
   const draw = () => { if (!due) due = requestAnimationFrame(() => { due = 0; drawEnvelope(cv, e).catch(() => {}); }); };
-  const press = b => { for (const n of b.parentNode.querySelectorAll('button')) n.setAttribute('aria-pressed', n === b); };
+  const press = (b, live) => { for (const n of b.parentNode.querySelectorAll('button')) n.setAttribute('aria-pressed', n === b); if (!live) melt(cv); };
   const row = (name, ...k) => el('div', { class: 'line', role: 'group', 'aria-label': name }, el('span', {}, name), ...k);
   const swatch = (id, name, src) => { const b = el('button', { class: 'swatch', 'aria-label': name, 'aria-pressed': String(e.cloth === id), onclick: () => { e.cloth = id; press(b); draw(); tidy(); } }); b.style.backgroundImage = `url("${src}")`; return b; };
   const swatches = el('div', { class: 'swatches' }, el('button', { class: 'add', onclick: () => { const f = $('#pic'); f.value = ''; f.onchange = async () => {
@@ -271,18 +276,18 @@ async function envelopeDress(l, back) {
   } }, '사진 빼기');
   const dots = (key, cols, make) => cols.map(c => { const b = el('button', { class: 'pick', 'aria-label': '색 ' + c, 'aria-pressed': String(e[key] === c), onclick: () => { e[key] = c; press(b); draw(); if (board?.key === key) shut(); } }, make(c)); return b; }).concat(free(key, cols, make));
   /* 스펙트럼에서 고르기: 가로는 색, 세로는 밝기, 아래 막대는 선명도 */
-  let board = null; const shut = () => { $('#sheetIn').classList.remove('mixing'); board?.el.remove(); board?.own.setAttribute('aria-expanded', 'false'); board = null; };
+  let board = null; const shut = next => { if (!next && sheetIn.classList.contains('mixing')) flip(cv, () => sheetIn.classList.remove('mixing')); if (board) foldAway(board.el); board?.own.setAttribute('aria-expanded', 'false'); board = null; };
   const mixer = (key, line, own, make) => {
-    if (board?.key === key) return shut(); shut();
+    if (board?.key === key) return shut(); shut(true);
     let [h, s, l] = toHsl(e[key]), due2 = 0; const knob = el('i'), field = el('div', { class: 'field', tabIndex: 0, role: 'slider', 'aria-label': '색과 밝기' }, knob), sat = el('input', { type: 'range', min: 0, max: 100, value: Math.round(s * 100), 'aria-label': '선명도', oninput: () => { s = sat.value / 100; put(); } });
     const lo = .07, hi = .95, put = () => {
       const c = fromHsl(h, s, l); e[key] = c; knob.style.left = h / 3.6 + '%'; knob.style.top = (1 - l) * 100 + '%'; knob.style.background = c; field.style.setProperty('--s', Math.round(s * 100) + '%'); sat.style.setProperty('--a', fromHsl(h, 0, l)); sat.style.setProperty('--b', fromHsl(h, 1, l)); field.setAttribute('aria-valuetext', c);
-      press(own); draw(); if (!due2) due2 = requestAnimationFrame(() => { due2 = 0; own.classList.add('mine'); own.replaceChildren(make(e[key])); });
+      press(own, true); draw(); if (!due2) due2 = requestAnimationFrame(() => { due2 = 0; own.classList.add('mine'); own.replaceChildren(make(e[key])); });
     };
     const at = ev => { const b = field.getBoundingClientRect(); h = Math.min(359.9, Math.max(0, (ev.clientX - b.left) / b.width * 360)); l = Math.min(hi, Math.max(lo, 1 - (ev.clientY - b.top) / b.height)); put(); };
     field.addEventListener('pointerdown', ev => { field.setPointerCapture(ev.pointerId); if (s < .06) { s = .7; sat.value = 70; } at(ev); }); field.addEventListener('pointermove', ev => { if (field.hasPointerCapture(ev.pointerId)) at(ev); });
     field.addEventListener('keydown', ev => { const d = { ArrowLeft: [-4, 0], ArrowRight: [4, 0], ArrowUp: [0, .02], ArrowDown: [0, -.02] }[ev.key]; if (!d) return; ev.preventDefault(); h = (h + d[0] + 360) % 360; l = Math.min(hi, Math.max(lo, l + d[1])); put(); });
-    const box = el('div', { class: 'mixer' }, field, el('label', {}, el('span', {}, '선명도'), sat)); line.after(box); board = { key, el: box, own }; own.setAttribute('aria-expanded', 'true'); $('#sheetIn').classList.add('mixing'); put(); requestAnimationFrame(() => line.scrollIntoView({ block: 'start', behavior: still() ? 'auto' : 'smooth' }));
+    const box = el('div', { class: 'mixer' }, field, el('label', {}, el('span', {}, '선명도'), sat)); line.after(box); board = { key, el: box, own }; own.setAttribute('aria-expanded', 'true'); if (!sheetIn.classList.contains('mixing')) flip(cv, () => sheetIn.classList.add('mixing')); put(); unfoldIn(box); requestAnimationFrame(() => line.scrollIntoView({ block: 'start', behavior: still() ? 'auto' : 'smooth' }));
   };
   const free = (key, cols, make) => { const mine = !cols.includes(e[key]), b = el('button', { class: 'pick free' + (mine ? ' mine' : ''), 'aria-label': '색 직접 고르기', 'aria-expanded': 'false', 'aria-pressed': String(mine), onclick: () => mixer(key, b.parentNode, b, make) }, mine ? make(e[key]) : null); return b; };
   const thumb = (fn, w, h, sx, sy, sw, sh) => c => { const t = el('canvas', { width: w, height: h }); fn(c).then(i => { const x = t.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(i, sx, sy, sw, sh, 0, 0, w, h); }).catch(() => {}); return t; };
@@ -290,6 +295,6 @@ async function envelopeDress(l, back) {
   const wax = row('봉인', ...dots('wax', WAXES, thumb(sealOf, 144, 144, 20, 20, 260, 260))), rib = row('리본', ...dots('ribbon', RIBBONS, thumb(bowOf, 164, 118, 8, 6, 494, 355))), pap = row('편지지', ...dots('paper', PAPERS, c => { const i = el('i'); i.style.background = c; return i; }));
   const tidy = () => { shut(); wax.hidden = e.trim === 'bow'; rib.hidden = e.trim === 'none'; drop.hidden = !own.includes(e.cloth); };
   openSheet(topbar('봉투 꾸미기', back), preview, el('div', { class: 'line wide' }, el('span', {}, '겉감'), swatches), el('div', { class: 'line zoomer' }, el('span', {}, '무늬'), icon('minus', 's'), size, icon('plus', 's'), drop), trim, wax, rib, pap,
-    el('div', { class: 'btns stick' }, el('button', { class: 'ink', onclick: () => { l.env = e; saveList(l); back(); toast('봉투 저장했어.'); } }, '저장')));
+    el('div', { class: 'btns stick' }, el('button', { class: 'ink', onclick: () => { l.env = e; saveList(l); goBack(back); toast('봉투 저장했어.'); } }, '저장')));
   sheet.classList.add('eve'); tidy(); draw();
 }

@@ -337,6 +337,7 @@ function warmNext() {
   if (n && n !== S.cur) urlFor(n).then(() => trimUrls([S.cur, neighbor(1)])).catch(() => {});
 }
 function step(d, auto) {
+  heading = d < 0 ? -1 : 1;
   if (!S.cur) { const q = queue(); return playTrack(q[0]); }
   if (d < 0 && au.currentTime > 4) { au.currentTime = 0; return; }
   if (d > 0 && isLast()) {
@@ -390,18 +391,19 @@ async function showPicture(t) {
   if (picFor !== key) return;
   Deck.cover(pic); $('#miniDisc').style.setProperty('--pic', `url(${src})`);
 }
+let miniOn = false, onDial = null, heading = 1; // 지금 적힌 곡, 넘어가는 방향
 function drawStage() {
   const t = S.tracks.get(S.cur);
   $('#panel').hidden = !t; $('#empty').hidden = !!t || S.tracks.size > 0; $('#keys').hidden = !t && !S.tracks.size; $('#head').hidden = $('#fader').hidden = !t;
   Deck.mood({ song: !!t }); drawBands();
-  if (!t) { $('#mini').hidden = true; picFor = null; document.title = '플리'; Deck.needle(null); layout(); return; }
-  $('#title').textContent = t.title;
-  $('#artist').textContent = t.artist || t.album || '';
+  if (!t) { miniShow(false); onDial = null; picFor = null; document.title = '플리'; Deck.needle(null); layout(); return; }
+  const words = () => { $('#title').textContent = t.title; $('#artist').textContent = t.artist || t.album || ''; }, was = $('#needle').style.left, hop = onDial && onDial !== t.id;
+  if (hop) carry($('.words'), heading, words); else words(); onDial = t.id; heading = 1;
   drawQuality(t);
   $('#miniT').textContent = t.title; $('#miniA').textContent = t.artist || t.album || '';
   showPicture(t);
   document.title = t.title;
-  drawTime(); layout();
+  drawTime(); layout(); if (hop && was) glide($('#needle'), [{ left: was }, { left: $('#needle').style.left || '0%' }], { duration: 480 });
 }
 function drawQuality(t) {
   const q = [t.fmt];
@@ -411,7 +413,7 @@ function drawQuality(t) {
 }
 function drawPlay() {
   const on = !au.paused, ic = '#i-' + (on ? 'pause' : 'play'), lb = on ? '멈춤' : '재생';
-  $('#playIc').setAttribute('href', ic); $('#miniIc').setAttribute('href', ic);
+  if ($('#playIc').getAttribute('href') !== ic) { $('#playIc').setAttribute('href', ic); $('#miniIc').setAttribute('href', ic); for (const n of ['#playIc', '#miniIc']) pop($(n).parentNode); }
   $('#play').setAttribute('aria-label', lb); $('#miniPlay').setAttribute('aria-label', lb);
   $('#mini').classList.toggle('spin', on);
   if (navigator.mediaSession) navigator.mediaSession.playbackState = on ? 'playing' : 'paused';
@@ -530,13 +532,14 @@ function commitOrder() {
   const l = S.lists.find(x => x.id === S.view); if (!l) return;
   l.ids = [...$('#rows').children].map(li => li.dataset.id); saveList(l); drawBands(); if (S.cur) { warmNext(); drawTime(); }
 }
+const slip = (n, change) => { const a = n.offsetTop; change(); glide(n, [{ transform: `translateY(${a - n.offsetTop}px)` }, { transform: 'none' }], { duration: 260 }); };
 function startDrag(e) {
   const li = e.currentTarget.closest('li'), box = li.parentNode, h = e.currentTarget;
   e.preventDefault(); h.setPointerCapture(e.pointerId); li.classList.add('lifted');
   const move = ev => {
     const y = ev.clientY, up = li.previousElementSibling, dn = li.nextElementSibling;
-    if (up) { const r = up.getBoundingClientRect(); if (y < r.top + r.height / 2) { box.insertBefore(li, up); return; } }
-    if (dn) { const r = dn.getBoundingClientRect(); if (y > r.top + r.height / 2) box.insertBefore(dn, li); }
+    if (up) { const r = up.getBoundingClientRect(); if (y < r.top + r.height / 2) { slip(up, () => box.insertBefore(li, up)); return; } }
+    if (dn) { const r = dn.getBoundingClientRect(); if (y > r.top + r.height / 2) slip(dn, () => box.insertBefore(dn, li)); }
     if (y < 90) scrollBy(0, -8); else if (y > innerHeight - 110) scrollBy(0, 8);
   };
   const end = () => { li.classList.remove('lifted'); h.removeEventListener('pointermove', move); commitOrder(); };
@@ -551,14 +554,10 @@ function keyMove(e) {
   e.preventDefault(); h.focus(); commitOrder();
 }
 
-/* ───────── 아래에서 올라오는 창 ───────── */
-const sheet = $('#sheet');
-function openSheet(...kids) { sheet.className = ''; $('#sheetIn').className = ''; $('#sheetIn').replaceChildren(...kids.filter(Boolean)); if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; }
-const closeSheet = () => { if (sheet.open) sheet.close(); };
-sheet.addEventListener('click', e => { if (e.target === sheet && !sheet.classList.contains('letter')) closeSheet(); });
-const opt = (label, fn, extra = {}) => el('button', { class: 'opt ' + (extra.cls || ''), onclick: fn }, el('span', {}, label), extra.right ? el('small', {}, extra.right) : extra.check ? icon('check', 's') : null);
+/* ───────── 아래에서 올라오는 창. 여닫는 건 motion.js ───────── */
+const opt = (label, fn, extra = {}) => el('button', { class: 'opt ' + (extra.cls || ''), onclick: fn }, el('span', {}, label), extra.right ? el('small', {}, extra.right) : extra.check !== undefined ? icon('check', 's') : null);
 const buttons = (...b) => el('div', { class: 'btns' }, ...b);
-const cancel = () => el('button', { class: 'ghost', type: 'button', onclick: closeSheet }, '취소');
+const cancel = () => el('button', { class: 'ghost', type: 'button', onclick: () => closeSheet() }, '취소');
 
 function askName(head, value, okText, done) {
   const input = el('input', { type: 'text', value, maxLength: 60, autocomplete: 'off', enterKeyHint: 'done' });
@@ -576,7 +575,7 @@ function newList(then) {
     S.lists.push(l); saveList(l); then(l);
   });
 }
-function show(id) { S.view = id; S.ordering = false; drawRows(); saveState(); }
+function show(id) { const same = S.view === id; S.view = id; S.ordering = false; drawRows(); saveState(); if (!same) for (const n of [$('.shelfhead'), $('#rows')]) glide(n, [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 460 }); }
 
 function listSheet() {
   const total = [...S.tracks.values()].reduce((a, t) => a + (t.size || 0), 0);
@@ -588,7 +587,7 @@ function listSheet() {
       l ? el('button', { class: 'round', 'aria-label': `${name} 꺼내 보기`, onclick: () => jacketSheet(l) }, icon('more')) : null);
   };
   openSheet(el('h2', {}, '플리'), drawerButton(), el('div', { class: 'crate' }, lp('all', '모든 노래'), ...S.lists.filter(l => !l.eve).map(l => lp(l.id, l.name, l))),
-    buttons(el('button', { class: 'ghost', onclick: () => newList(l => show(l.id)) }, '새 플리')), el('div', { class: 'opts' }, opt('꾸미기', lookSheet, { right: '테마, 빛, 글꼴' })),
+    buttons(el('button', { class: 'ghost', onclick: () => newList(l => show(l.id)) }, '새 플리')), el('div', { class: 'opts' }, opt('꾸미기', lookSheet, { right: '테마, 화면, 글꼴' })),
     S.tracks.size ? el('p', { class: 'foot' }, `이 기기에 ${S.tracks.size}곡, ${sizeText(total)}가 저장돼 있어. 원본 파일은 따로 보관해 줘.`) : '');
 }
 function trackMenu(id) {
@@ -602,12 +601,12 @@ function trackMenu(id) {
 }
 function putIn(id) {
   openSheet(el('h2', {}, '어느 플리에 담을까?'),
-    ...S.lists.map(l => opt(l.name, () => {
-      if (l.ids.includes(id)) l.ids = l.ids.filter(i => i !== id); else l.ids.push(id);
-      saveList(l); drawRows(); putIn(id);
-    }, { check: l.ids.includes(id), cls: l.ids.includes(id) ? 'sel' : '' })),
+    ...S.lists.map(l => { const b = opt(l.name, () => {
+      const on = !l.ids.includes(id); if (on) l.ids.push(id); else l.ids = l.ids.filter(i => i !== id);
+      b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on); if (on) pop(b.lastChild); saveList(l); drawRows();
+    }, { check: true, cls: l.ids.includes(id) ? 'pickone sel' : 'pickone' }); b.setAttribute('aria-pressed', l.ids.includes(id)); return b; }),
     buttons(el('button', { class: 'ghost', onclick: () => newList(l => { l.ids.push(id); saveList(l); drawRows(); toast(`「${l.name}」에 담았어.`); }) }, '새 플리'),
-      el('button', { class: 'ink', onclick: closeSheet }, '완료')));
+      el('button', { class: 'ink', onclick: () => closeSheet() }, '완료')));
 }
 function editTrack(id) {
   const t = S.tracks.get(id);
@@ -693,7 +692,7 @@ const durNow = () => isFinite(au.duration) && au.duration ? au.duration : 0;
 sk.oninput = () => { seeking = true; const p = sk.value / 1000; dial(p); setNeedle(p); $('#tNow').textContent = mmss(p * durNow()); };
 sk.onchange = () => { seeking = false; if (durNow()) au.currentTime = sk.value / 1000 * durNow(); drawTime(); };
 $('#moreBtn').onclick = () => { const l = S.lists.find(x => x.id === S.view); if (l) jacketSheet(l); };
-$('#orderBtn').onclick = () => { S.ordering = !S.ordering; drawRows(); };
+$('#orderBtn').onclick = () => { S.ordering = !S.ordering; drawRows(); for (const n of document.querySelectorAll('#rows .side svg')) pop(n); };
 $('#disc').onclick = () => { if (!S.cur) return pick(); S.look = S.look ? 0 : 1; showPicture(S.tracks.get(S.cur)); Deck.mood({ look: S.look }); saveState(); };
 [['#prev', 0], ['#play', 1], ['#next', 2]].forEach(([q, i]) => { const b = $(q); b.addEventListener('pointerdown', () => Deck.press(i, true)); for (const e of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(e, () => Deck.press(i, false)); });
 $('#miniGo').onclick = () => scrollTo({ top: 0, behavior: 'smooth' });
@@ -702,7 +701,12 @@ addEventListener('keydown', e => {
 });
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer?.files.length) addFiles(e.dataTransfer.files); });
-new IntersectionObserver(([e]) => { $('#mini').hidden = e.isIntersecting || !S.cur; }).observe($('#keys'));
+function miniShow(on) {
+  const m = $('#mini'); if (on === miniOn) return; miniOn = on;
+  if (on) { m.hidden = false; glide(m, [{ transform: 'translateY(110%)' }, { transform: 'none' }], { duration: 460 }); return; }
+  const a = glide(m, [{ transform: 'none' }, { transform: 'translateY(110%)' }], { duration: 260, easing: 'cubic-bezier(.4,0,.7,.4)' }); if (!a) { m.hidden = true; return; } a.finished.then(() => { if (!miniOn) m.hidden = true; }, () => {});
+}
+new IntersectionObserver(([e]) => miniShow(!e.isIntersecting && !!S.cur)).observe($('#keys'));
 new ResizeObserver(layout).observe($('#hero')); addEventListener('resize', layout);
 
 /* ───────── 시작 ───────── */

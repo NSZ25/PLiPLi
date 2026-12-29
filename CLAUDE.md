@@ -18,10 +18,19 @@
 - nsz25.github.io 아래 다른 앱들과 브라우저 저장 공간을 같이 쓴다. 그쪽 저장소를 읽거나 지우지 않는다.
 
 ## 파일
-- `index.html` 화면 뼈대, `style.css` 모양, `app.js` 기능, `jacket.js` 플리 재킷과 설명, `letter.js` EVE 서랍과 봉투와 편지, `look.js` 꾸미기(테마, 낮에 드는 빛, 글꼴), `turntable.js` 턴테이블 그림(WebGL), `sw.js` 인터넷 없이 열기
+- `index.html` 화면 뼈대, `style.css` 모양, `app.js` 기능, `jacket.js` 플리 재킷과 설명, `letter.js` EVE 서랍과 봉투와 편지, `look.js` 꾸미기(테마, 낮에 드는 빛, 글꼴), `motion.js` 움직임(누르는 느낌, 창 여닫기와 넘기기), `turntable.js` 턴테이블 그림(WebGL), `sw.js` 인터넷 없이 열기
 - 파일을 고쳐 올릴 때는 sw.js의 `NAME` 번호를 하나 올린다.
 
+## 움직임
+- 화면이 휙 바뀌지 않게 한다. 새 기능도 motion.js의 도구(`glide`, `carry`, `melt`, `dissolve`, `unfoldIn`, `foldAway`, `pop`)를 쓰고, 곡선은 `IOS` 하나로 맞춘다.
+- 창은 `openSheet`로만 연다. 앞으로 갈 때는 저절로 밀려 들어오고, 뒤로 갈 때는 `goBack(함수)`로 부른다. 창을 끄는 건 `closeSheet`.
+- 사파리는 손가락으로 누를 때 `:active`가 잘 안 켜진다. 누르는 모습은 `.down`으로 만든다.
+- 지나가는 화면은 `.passing`, 상태는 `ps-`로 시작하는 이름만 쓴다(`.ghost`, `.front`는 다른 데서 쓰는 이름이라 겹치면 깨진다).
+- 스크립트들은 이름을 같이 쓴다. 맨 위에 `const`, `let`을 더할 때 다른 파일에 같은 이름이 있는지 먼저 본다.
+- 기기에서 '동작 줄이기'를 켜면 움직이지 않는다.
+
 ## 꾸미기
+- 꾸미기는 아이폰 설정처럼 칸마다 들어가는 메뉴다(look.js `lookSheet` 밑에 `themeSheet`, `lightSheet`, `fontSheet`). 기능이 늘면 한 화면에 늘어놓지 말고 칸을 하나 더한다.
 - 지금 모습은 테마 `base`(기본)다. 새 테마는 look.js의 `THEMES`에 한 줄, style.css에 `[data-skin=이름]` 색을 더해서 만든다. 기본 테마는 지우지 않는다.
 - 낮에 드는 빛(look.js `RAYS`)과 밤 분위기(look.js `DUSKS`)는 따로다. 낮 빛을 밤에 그대로 쓰지 않는다. 그림은 turntable.js의 `LS`, 밤 색은 `NIGHTS`에 있고 순서가 `DUSKS`와 같다. 창틀 그림자는 쓰지 않는다. 밤 기본인 `lamp`는 바꾸지 않는다. 눈(snow)과 비 뒤의 동그란 불빛은 취향이 아니라서 뺐으니 다시 넣지 않는다.
 - 낮 빛은 '낮', 밤 분위기는 '밤' 단추 밑에서 열리는 수납형이다(look.js `bins`). '자동'일 때는 두 줄로 접어 둔다.

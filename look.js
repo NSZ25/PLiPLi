@@ -71,15 +71,30 @@ function drawLook() {
 dark.addEventListener('change', drawLight);
 new MutationObserver(drawLight).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
+/* 꾸미기는 아이폰 설정처럼 칸마다 들어가는 메뉴. 기능이 늘면 lookSheet에 칸을 하나 더함 */
+const pressOne = b => { for (const n of b.parentNode.querySelectorAll('button')) n.setAttribute('aria-pressed', n === b); };
+const nightNow = () => document.documentElement.classList.contains('night');
+const rayName = () => (RAYS.find(r => r[0] === S.rays) || RAYS[0])[1], duskName = () => DUSKS[duskNow()][1];
+const lightPic = (i, dark) => el('img', { alt: '', src: Deck.sample(i, dark).toDataURL('image/jpeg', .9) });
 function lookSheet() {
-  const press = e => { for (const b of e.currentTarget.parentNode.querySelectorAll('button')) b.setAttribute('aria-pressed', b === e.currentTarget); };
-  const theme = t => el('button', { class: 'skin', 'data-skin': t.id, 'aria-pressed': String(themeNow() === t), onclick: e => { S.theme = t.id; press(e); drawLook(); saveState(); } },
+  const row = (pic, name, now, fn) => el('button', { class: 'room', onclick: fn }, el('span', { class: 'pic', 'aria-hidden': 'true' }, pic), el('b', {}, name), el('small', {}, now), icon('down', 's'));
+  const aa = el('i', { class: 'aa' }, 'Aa가'); aa.style.fontFamily = fontNow().fam + ',sans-serif';
+  openSheet(topbar('꾸미기', listSheet), el('div', { class: 'rooms' },
+    row(el('i', { class: 'mini-deck' }, el('i'), el('u')), '테마', themeNow().name, themeSheet),
+    row(nightNow() ? lightPic(duskNow(), true) : lightPic(RAY[S.rays] ?? 2), '화면', S.light === 'auto' ? '자동' : S.light === 'day' ? `낮, ${rayName()}` : `밤, ${duskName()}`, lightSheet),
+    row(aa, '글꼴', fontNow().name, fontSheet)));
+}
+function themeSheet() {
+  const theme = t => el('button', { class: 'skin', 'data-skin': t.id, 'aria-pressed': String(themeNow() === t), onclick: e => { S.theme = t.id; pressOne(e.currentTarget); drawLook(); saveState(); } },
     el('span', { class: 'mini-deck' }, el('i'), el('u')), el('b', {}, t.name));
-  const ray = ([id, name]) => el('button', { class: 'ray ' + id, 'aria-pressed': String(S.rays === id), onclick: e => { S.rays = id; press(e); drawLook(); saveState(); } }, el('span', {}, el('img', { alt: '', src: Deck.sample(RAY[id]).toDataURL('image/jpeg', .9) })), el('b', {}, name));
-  const dusk = ([id, name], i) => el('button', { class: 'ray', 'aria-pressed': String(duskNow() === i), onclick: e => { S.dusk = id; press(e); drawLook(); saveState(); } }, el('span', {}, el('img', { alt: '', src: Deck.sample(i, true).toDataURL('image/jpeg', .9) })), el('b', {}, name));
+  openSheet(topbar('테마', lookSheet), el('div', { class: 'skins', role: 'group', 'aria-label': '테마' }, ...THEMES.map(theme)));
+}
+function lightSheet() {
+  const ray = ([id, name]) => el('button', { class: 'ray ' + id, 'aria-pressed': String(S.rays === id), onclick: e => { S.rays = id; pressOne(e.currentTarget); drawLook(); saveState(); } }, el('span', {}, lightPic(RAY[id])), el('b', {}, name));
+  const dusk = ([id, name], i) => el('button', { class: 'ray', 'aria-pressed': String(duskNow() === i), onclick: e => { S.dusk = id; pressOne(e.currentTarget); drawLook(); saveState(); } }, el('span', {}, lightPic(i, true)), el('b', {}, name));
   /* 낮을 누르면 낮에 드는 빛, 밤을 누르면 밤 분위기가 그 밑에서 열림. 자동은 둘 다 줄로 접어 둠 */
   let open = S.light === 'auto' ? '' : S.light;
-  const bins = [['day', '낮에 드는 빛', 'rays', RAYS.map(ray), () => RAYS.find(r => r[0] === S.rays)?.[1]], ['night', '밤 분위기', 'rays dusks', DUSKS.map(dusk), () => DUSKS[duskNow()][1]]].map(([k, name, cls, kids, now]) => {
+  const bins = [['day', '낮에 드는 빛', 'rays', RAYS.map(ray), rayName], ['night', '밤 분위기', 'rays dusks', DUSKS.map(dusk), duskName]].map(([k, name, cls, kids, now]) => {
     const said = el('small', {}), row = el('button', { class: 'bin', onclick: () => { open = open === k ? '' : k; sync(); } }, el('span', {}, name), said, icon('down', 's'));
     const body = el('div', { class: 'fold' }, el('div', {}, el('div', { class: cls, role: 'group', 'aria-label': name, onclick: () => { said.textContent = now(); } }, ...kids)));
     return { k, row, body, said, now };
@@ -89,19 +104,18 @@ function lookSheet() {
     for (const b of modes) { const k = b.dataset.k; b.setAttribute('aria-pressed', S.light === k); if (k !== 'auto') b.setAttribute('aria-expanded', S.light === k && open === k); }
     for (const b of bins) { b.row.hidden = S.light !== 'auto'; b.row.setAttribute('aria-expanded', open === b.k); b.said.textContent = b.now(); b.body.classList.toggle('open', open === b.k); b.body.inert = open !== b.k; }
   };
-
-  const useFont = async f => { await fontReady(f); S.font = f.id; drawLook(); labelUrl.clear(); picFor = null; const t = S.tracks.get(S.cur); if (t) showPicture(t); saveState(); };
+  openSheet(topbar('화면', lookSheet), el('div', { class: 'seg bare3 light', role: 'group', 'aria-label': '낮과 밤' }, ...modes), ...bins.flatMap(b => [b.row, b.body]));
+  sync();
+}
+function fontSheet() {
+  const useFont = async f => { await fontReady(f); S.font = f.id; await dissolve([$('.top'), $('.panel'), $('#shelf'), sheetIn.querySelector('.bar h2'), put], drawLook); labelUrl.clear(); picFor = null; const t = S.tracks.get(S.cur); if (t) showPicture(t); saveState(); };
   const mark = () => { for (const n of faces.querySelectorAll('.face')) n.setAttribute('aria-pressed', String(n.dataset.id === fontNow().id)); };
   const font = f => {
-    const b = el('button', { class: 'face', 'data-id': f.id, 'aria-pressed': String(fontNow() === f), onclick: async () => { await useFont(f); mark(); } }, el('b', { class: /^[ -~]+$/.test(f.name) ? 'plain' : '' }, f.name), icon('check', 's'), el('span', { lang: 'la' }, SAMPLE[0]), el('span', { class: 'ko' }, SAMPLE[1])); b.style.fontFamily = f.fam + ',sans-serif';
+    const b = el('button', { class: 'face', 'data-id': f.id, 'aria-pressed': String(fontNow() === f), onclick: () => { for (const n of faces.querySelectorAll('.face')) n.setAttribute('aria-pressed', n === b); pop(b.querySelector('svg')); return useFont(f); } }, el('b', { class: /^[ -~]+$/.test(f.name) ? 'plain' : '' }, f.name), icon('check', 's'), el('span', { lang: 'la' }, SAMPLE[0]), el('span', { class: 'ko' }, SAMPLE[1])); b.style.fontFamily = f.fam + ',sans-serif';
     if (!f.own) return b; wake(f);
-    return el('div', { class: 'own' }, b, el('button', { class: 'txt', 'aria-label': f.name + ' 빼기', onclick: async e => { const box = e.currentTarget.parentNode; if (fontNow() === f) await useFont(FONTS[0]); await dropFont(f); box.remove(); mark(); toast('글꼴 뺐어.'); } }, '빼기'));
+    return el('div', { class: 'own' }, b, el('button', { class: 'txt', 'aria-label': f.name + ' 빼기', onclick: async e => { const box = e.currentTarget.parentNode; if (fontNow() === f) await useFont(FONTS[0]); await dropFont(f); foldAway(box); mark(); toast('글꼴 뺐어.'); } }, '빼기'));
   };
-  const put = el('button', { class: 'putfont', onclick: () => { const i = $('#ttf'); i.value = ''; i.onchange = async () => { if (!i.files[0]) return; const o = await addFont(i.files[0]); if (!o) return; put.before(font(o)); await useFont(o); mark(); toast(`「${o.name}」 넣었어.`); }; i.click(); } }, icon('plus', 's'), '내 글꼴 넣기');
+  const put = el('button', { class: 'putfont', onclick: () => { const i = $('#ttf'); i.value = ''; i.onchange = async () => { if (!i.files[0]) return; const o = await addFont(i.files[0]); if (!o) return; const n = font(o); put.before(n); unfoldIn(n); await useFont(o); mark(); toast(`「${o.name}」 넣었어.`); }; i.click(); } }, icon('plus', 's'), '내 글꼴 넣기');
   const faces = el('div', { class: 'faces', role: 'group', 'aria-label': '글꼴' }, ...FONTS.map(font), ...ownFonts.map(font), put);
-  openSheet(topbar('꾸미기', listSheet),
-    el('h3', {}, '테마'), el('div', { class: 'skins', role: 'group', 'aria-label': '테마' }, ...THEMES.map(theme)),
-    el('h3', {}, '화면'), el('div', { class: 'seg bare3 light', role: 'group', 'aria-label': '낮과 밤' }, ...modes), ...bins.flatMap(b => [b.row, b.body]),
-    el('h3', {}, '글꼴'), faces);
-  sync();
+  openSheet(topbar('글꼴', lookSheet), faces);
 }
