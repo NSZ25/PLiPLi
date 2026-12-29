@@ -588,6 +588,7 @@ dialog.book{inset:0;width:100%;max-width:none;height:100%;max-height:none;margin
 /* 아이패드 가로: 펼친 책 */
 .spread .index-leaf{right:50%}.spread .pane{left:50%}
 .spread .index-leaf .roll{padding-left:clamp(56px,8vw,104px);padding-right:clamp(48px,7vw,92px)}
+.spread .note-leaf .roll{padding-left:clamp(60px,7.6vw,100px);padding-right:clamp(52px,6.6vw,88px)}.spread :is(.foot-line,.penline){padding-left:clamp(60px,7.6vw,100px)}
 .spread .index-leaf .quill{right:clamp(30px,6vw,78px)}
 .spread .row i{transition:color .3s}.spread .row.now i{color:var(--o)}
 .gutter{position:absolute;z-index:6;top:0;bottom:0;left:50%;width:220px;margin-left:-110px;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,255,255,.035) 26%,rgba(0,0,0,.05) 38%,rgba(0,0,0,.26) 48.6%,rgba(0,0,0,.62) 50%,rgba(255,255,255,.07) 50.6%,rgba(0,0,0,.10) 56%,rgba(255,255,255,.03) 72%,transparent)}
