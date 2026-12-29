@@ -1,5 +1,5 @@
 'use strict';
-/* 플리 재킷, 설명, EVE 서랍.
+/* 플리 재킷과 설명. EVE 편지는 letter.js.
    재킷 사진도 노래처럼 이 기기의 IndexedDB(covers 칸)에만 저장함.
    list-<플리 id>: 완성된 재킷, raw-<플리 id>: 다시 꾸밀 때 쓰는 원본과 자리 */
 
@@ -46,11 +46,12 @@ function noteBox(l, rows, label) {
   requestAnimationFrame(fit); return d;
 }
 function jacketSheet(l, back = listSheet) {
+  if (l.eve) return envelopeSheet(l, back === listSheet ? eveSheet : back);
   const ids = idsOf(l.id), dur = ids.reduce((a, i) => a + (S.tracks.get(i).dur || 0), 0), again = () => jacketSheet(l, back);
   const name = el('input', { class: 'bigname', type: 'text', value: l.name, maxLength: 60, autocomplete: 'off', enterKeyHint: 'done', 'aria-label': '플리 이름', onkeydown: e => { if (e.key === 'Enter') name.blur(); }, onblur: () => { const v = name.value.trim(); if (!v) { name.value = l.name; return; } if (v !== l.name) { l.name = v; saveList(l); refreshList(l); } } });
   const act = (ic, text, fn) => el('button', { class: 'act', onclick: fn }, el('span', {}, icon(ic)), text);
   openSheet(topbar('', back, () => listMore(l, again)),
-    el('button', { class: 'big' + (l.eve ? ' filedup' : ''), 'aria-label': '재킷 꾸미기', onclick: () => dressSheet(l, again) }, sleeve(jacketSrc(l.id), '', l.eve ? yearTab(l.eve) : null)),
+    el('button', { class: 'big', 'aria-label': '재킷 꾸미기', onclick: () => dressSheet(l, again) }, sleeve(jacketSrc(l.id))),
     name, el('p', { class: 'meta' }, ids.length ? `${ids.length}곡, ${longTime(dur)}` : '아직 담은 곡이 없어'), noteBox(l, 1, '플리 설명'),
     el('div', { class: 'acts' }, el('button', { class: 'ink', onclick: () => {
       closeSheet(); show(l.id); if (!ids.length) return toast('이 플리에 노래를 먼저 담아 줘.');
@@ -59,7 +60,6 @@ function jacketSheet(l, back = listSheet) {
 }
 function listMore(l, back) {
   openSheet(topbar(l.name, back), el('div', { class: 'opts' },
-    l.eve ? opt('EVE에서 빼기', () => { delete l.eve; saveList(l); refreshList(l); toast(`「${l.name}」, 플리 칸으로 돌려놨어.`); jacketSheet(l); }) : null,
     opt('플리 지우기', () => confirmSheet(`「${l.name}」 플리를 지울까?`, '재킷과 설명은 지워지고 되돌릴 수 없어. 노래 파일은 모든 노래에 남아 있어.', '지우기', () => dropList(l)), { cls: 'bad' })));
 }
 async function dropList(l) {
@@ -70,51 +70,6 @@ async function dropList(l) {
 }
 /* 이름, 재킷, 라벨이 바뀌면 판에도 바로 */
 function refreshList(l) { drawRows(); const t = S.tracks.get(S.cur); if (t && S.from === l.id) { showPicture(t); mediaInfo(); } }
-
-/* ───────── EVE: 해마다 이브에 고른 플리를 꽂아 두는 서랍 ───────── */
-const eves = () => S.lists.filter(l => l.eve).sort((a, b) => a.eve - b.eve || a.made - b.made);
-const drawerFront = () => el('span', { class: 'front' }, el('span', { class: 'plate' }, 'EVE'), el('span', { class: 'pull' }));
-function drawerButton() {
-  const e = eves().slice(-3);
-  return el('button', { class: 'drawer', 'aria-label': `EVE 서랍, ${e.length ? eves().length + '장 꽂혀 있음' : '비어 있음'}`, onclick: eveSheet },
-    el('span', { class: 'well' }, ...e.map((l, i) => filed(l, i, e.length))), drawerFront());
-}
-const filed = (l, i, n) => el('span', { class: 'filed t' + (n - 1 - i) % 3, style: `--k:${n - 1 - i}` }, yearTab(l.eve), el('img', { alt: '', src: jacketSrc(l.id) }));
-function eveSheet() {
-  const e = eves();
-  const well = el('div', { class: 'well open' }, ...e.map((l, i) => {
-    const b = el('button', { class: 'slot', 'aria-label': `${l.eve} ${l.name} 꺼내기`, onclick: () => { b.classList.add('up'); setTimeout(() => jacketSheet(l, eveSheet), matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 230); } }, filed(l, i, e.length));
-    return b;
-  }));
-  openSheet(topbar('EVE', listSheet), el('div', { class: 'chest' + (e.length ? '' : ' none') }, well, drawerFront()),
-    e.length ? el('ol', { class: 'years' }, ...[...e].reverse().map(l => el('li', {}, el('button', { onclick: () => jacketSheet(l, eveSheet) }, el('b', {}, String(l.eve)), el('span', {}, el('strong', {}, l.name), l.desc ? el('i', {}, l.desc) : null)))))
-      : el('p', { class: 'sub mid' }, '매년 이브에 고른 플리를 그해 연도를 붙여서 꽂아 두는 서랍이야.'),
-    buttons(el('button', { class: e.length ? 'ghost' : 'ink', onclick: chooseForEve }, '플리 꽂기')));
-}
-function chooseForEve() {
-  const ls = S.lists.filter(l => !l.eve);
-  openSheet(topbar('어느 플리를 꽂을까?', eveSheet), el('div', { class: 'opts' }, ...ls.map(l => opt(l.name, () => slotSheet(l, chooseForEve), { right: `${idsOf(l.id).length}곡` }))),
-    buttons(el('button', { class: 'ghost', onclick: () => newList(l => { show(l.id); slotSheet(l, eveSheet); }) }, '새 플리')));
-}
-/* 연도는 라디오 돌리듯 맞추고, 재킷을 서랍에 넣음 */
-function slotSheet(l, back) {
-  const now = new Date(), hi = now.getFullYear() + 1, lo = Math.min(1990, l.eve || 1990), STEP = 64; let y = l.eve || now.getFullYear() - (now.getMonth() < 11 ? 1 : 0);
-  const tab = yearTab(y), dial = el('div', { class: 'dial', tabIndex: 0, role: 'slider', 'aria-label': '연도', 'aria-valuemin': lo, 'aria-valuemax': hi });
-  const set = v => { y = Math.max(lo, Math.min(hi, v)); tab.textContent = y; dial.setAttribute('aria-valuenow', y); if (v > hi) dial.scrollTo({ left: (hi - lo) * STEP }); for (const n of dial.children) n.classList.toggle('on', +n.dataset.y === y); };
-  const turn = v => dial.scrollTo({ left: (v - lo) * STEP, behavior: 'smooth' });
-  for (let v = lo; v <= hi; v++) dial.append(el('span', { 'data-y': v, onclick: () => turn(v) }, String(v)));
-  for (let i = 0; i < 4; i++) dial.append(el('span', { class: 'pad' }));
-  dial.addEventListener('scroll', () => set(lo + Math.round(dial.scrollLeft / STEP)), { passive: true });
-  dial.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (d) { e.preventDefault(); turn(y + d); } });
-  let done = false; const card = el('span', { class: 'filed' }, tab, el('img', { alt: '', src: jacketSrc(l.id) }));
-  const put = () => {
-    if (done) return; done = true; l.eve = y; saveList(l); refreshList(l); box.classList.add('in');
-    setTimeout(eveSheet, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 520);
-  };
-  const box = el('button', { class: 'putin', 'aria-label': `「${l.name}」 EVE에 꽂기`, onclick: put }, el('span', { class: 'well' }, card), el('span', { class: 'front' }, el('span', { class: 'plate' }, 'EVE'), el('span', { class: 'go' }, l.eve ? '눌러서 다시 꽂기' : '눌러서 꽂기')));
-  openSheet(topbar(l.name, back), el('div', { class: 'dialbox' }, dial), noteBox(l, 2, '플리 설명'), box);
-  set(y); dial.scrollLeft = (y - lo) * STEP;
-}
 
 /* ───────── 재킷 꾸미기 ───────── */
 const TONES = [['none', '그대로'], ['fade', '빛바램'], ['mono', '흑백'], ['duo', '두 색']], WORDS = [['none', '없음'], ['top', '위'], ['bottom', '아래']];

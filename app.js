@@ -529,9 +529,9 @@ function keyMove(e) {
 
 /* ───────── 아래에서 올라오는 창 ───────── */
 const sheet = $('#sheet');
-function openSheet(...kids) { $('#sheetIn').replaceChildren(...kids.filter(Boolean)); if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; }
+function openSheet(...kids) { sheet.className = ''; $('#sheetIn').className = ''; $('#sheetIn').replaceChildren(...kids.filter(Boolean)); if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; }
 const closeSheet = () => { if (sheet.open) sheet.close(); };
-sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); });
+sheet.addEventListener('click', e => { if (e.target === sheet && !sheet.classList.contains('letter')) closeSheet(); });
 const opt = (label, fn, extra = {}) => el('button', { class: 'opt ' + (extra.cls || ''), onclick: fn }, el('span', {}, label), extra.right ? el('small', {}, extra.right) : extra.check ? icon('check', 's') : null);
 const buttons = (...b) => el('div', { class: 'btns' }, ...b);
 const cancel = () => el('button', { class: 'ghost', type: 'button', onclick: closeSheet }, '취소');
