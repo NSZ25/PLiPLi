@@ -15,8 +15,8 @@ const FONTS = [
   { id: 'song', name: '송명', fam: 'Fell,Song', load: ['Fell', 'Song'] },
   { id: 'diph', name: '산하엽', fam: 'Corm,Diph', load: ['Corm', 'Diph'] },
   { id: 'type', name: '타자기', fam: 'Elite,Coding', load: ['Elite', 'Coding'] },
-  { id: 'amor', name: 'Amor', fam: 'Amor,Memo', load: ['Amor', 'Memo'] },
-  { id: 'vultum', name: 'Vultum', fam: 'Vultum,Memo', load: ['Vultum', 'Memo'] },
+  { id: 'amor', name: 'STIX Two Monospace', fam: 'Amor,Memo', load: ['Amor', 'Memo'] },
+  { id: 'vultum', name: 'STIX Two Fraktur', fam: 'Vultum,Memo', load: ['Vultum', 'Memo'] },
 ];
 const SAMPLE = ['Amor mirus est; in tenebris reviviscit.', '사랑은 기이하다. 어둠 속에서 되살아난다.'];
 const themeNow = () => THEMES.find(t => t.id === S.theme) || THEMES[0];
@@ -93,7 +93,7 @@ function lookSheet() {
   const useFont = async f => { await fontReady(f); S.font = f.id; drawLook(); labelUrl.clear(); picFor = null; const t = S.tracks.get(S.cur); if (t) showPicture(t); saveState(); };
   const mark = () => { for (const n of faces.querySelectorAll('.face')) n.setAttribute('aria-pressed', String(n.dataset.id === fontNow().id)); };
   const font = f => {
-    const b = el('button', { class: 'face', 'data-id': f.id, 'aria-pressed': String(fontNow() === f), onclick: async () => { await useFont(f); mark(); } }, el('b', {}, f.name), icon('check', 's'), el('span', { lang: 'la' }, SAMPLE[0]), el('span', { class: 'ko' }, SAMPLE[1])); b.style.fontFamily = f.fam + ',sans-serif';
+    const b = el('button', { class: 'face', 'data-id': f.id, 'aria-pressed': String(fontNow() === f), onclick: async () => { await useFont(f); mark(); } }, el('b', { class: /^[ -~]+$/.test(f.name) ? 'plain' : '' }, f.name), icon('check', 's'), el('span', { lang: 'la' }, SAMPLE[0]), el('span', { class: 'ko' }, SAMPLE[1])); b.style.fontFamily = f.fam + ',sans-serif';
     if (!f.own) return b; wake(f);
     return el('div', { class: 'own' }, b, el('button', { class: 'txt', 'aria-label': f.name + ' 빼기', onclick: async e => { const box = e.currentTarget.parentNode; if (fontNow() === f) await useFont(FONTS[0]); await dropFont(f); box.remove(); mark(); toast('글꼴 뺐어.'); } }, '빼기'));
   };

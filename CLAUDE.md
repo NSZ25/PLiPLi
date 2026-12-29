@@ -27,7 +27,7 @@
 - 낮 빛은 '낮', 밤 분위기는 '밤' 단추 밑에서 열리는 수납형이다(look.js `bins`). '자동'일 때는 두 줄로 접어 둔다.
 - 밤 분위기는 노래가 나올 때만 움직인다. 멈추면 화면도 멈춰서 배터리를 아낀다.
 - 글꼴은 무료 라이선스인 것만 `fonts/`에 넣고 look.js `FONTS`, style.css `@font-face`, index.html CSP `font-src`, sw.js `LAZY`, `fonts/LICENSES.txt`를 같이 고친다.
-- 글꼴 `Amor`와 `Vultum`은 사용자가 쓰던 𝙰𝚖𝚘𝚛, 𝔳𝔲𝔩𝔱𝔲𝔪 글자를 보통 글자 자리로 옮긴 것이다. 글꼴 견본 글은 look.js `SAMPLE`이고 바꾸지 않는다.
+- 글꼴 `amor`와 `vultum`은 사용자가 쓰던 𝙰𝚖𝚘𝚛, 𝔳𝔲𝔩𝔱𝔲𝔪 글자(STIX Two Math의 Monospace, Fraktur)를 보통 글자 자리로 옮긴 것이다. 화면에는 진짜 이름(STIX Two Monospace, STIX Two Fraktur)으로 보인다. 영어로만 된 글꼴 이름은 읽히게 기본 글꼴로 적는다. 글꼴 견본 글은 look.js `SAMPLE`이고 바꾸지 않는다.
 - 창은 폼처럼 만들지 않는다. 이름과 설명은 그 자리에서 바로 고치고, EVE 연도는 라디오 눈금으로 맞춘다.
 
 ## EVE 편지
