@@ -344,7 +344,8 @@ textarea.hand::placeholder{color:#8a6d58;opacity:.7}
 .free.mine canvas,.free.mine i{position:relative;width:32px}.free.mine i{height:32px}
 .mixer{padding:4px 0 18px}
 /* 색을 고르는 동안 봉투가 위에 붙어 있음 */
-.mixing .preview{position:sticky;top:-26px;z-index:4;width:auto;margin:6px -24px 0;padding:14px 25% 14px;background:var(--sheet);box-shadow:0 1px 0 var(--line)}
+.mixing .preview{position:sticky;top:-26px;z-index:4;width:auto;margin:6px -24px 0;padding:14px 25% 14px;background:var(--sheet)}
+.mixing .preview::after{content:"";position:absolute;left:0;right:0;top:100%;height:18px;background:linear-gradient(var(--sheet),transparent);pointer-events:none}
 .mixing .line{scroll-margin-top:min(44vw,212px)}
 .field{position:relative;height:132px;border-radius:16px;touch-action:none;cursor:crosshair;box-shadow:inset 0 0 0 1px rgba(0,0,0,.07);background:linear-gradient(#fff,rgba(255,255,255,0) 50%,rgba(0,0,0,0) 50%,#000),linear-gradient(90deg,hsl(0 var(--s) 50%),hsl(30 var(--s) 50%),hsl(60 var(--s) 50%),hsl(90 var(--s) 50%),hsl(120 var(--s) 50%),hsl(150 var(--s) 50%),hsl(180 var(--s) 50%),hsl(210 var(--s) 50%),hsl(240 var(--s) 50%),hsl(270 var(--s) 50%),hsl(300 var(--s) 50%),hsl(330 var(--s) 50%),hsl(360 var(--s) 50%))}
 .field i{position:absolute;width:30px;height:30px;margin:-15px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.4),inset 0 0 0 1px rgba(0,0,0,.12);pointer-events:none}
