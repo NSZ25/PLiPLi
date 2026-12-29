@@ -75,7 +75,11 @@ new MutationObserver(drawLight).observe(document.documentElement, { attributes: 
 const pressOne = b => { for (const n of b.parentNode.querySelectorAll('button')) n.setAttribute('aria-pressed', n === b); };
 const nightNow = () => document.documentElement.classList.contains('night');
 const rayName = () => (RAYS.find(r => r[0] === S.rays) || RAYS[0])[1], duskName = () => DUSKS[duskNow()][1];
-const lightPic = (i, dark) => el('img', { alt: '', src: Deck.sample(i, dark).toDataURL('image/jpeg', .9) });
+/* 빛 견본은 한 번만 그려 두고 다시 씀. 앱이 켜지고 한가할 때 하나씩 미리 그려 둠 */
+const litPics = new Map();
+function litPic(i, dark) { const k = i + (dark ? 'n' : 'd'); if (litPics.has(k)) return litPics.get(k); const c = Deck.sample(i, dark), src = c.toDataURL('image/jpeg', .9); if (c.getContext('2d').getImageData(0, 0, 1, 1).data[3]) litPics.set(k, src); return src; }
+const lightPic = (i, dark) => el('img', { alt: '', decoding: 'sync', src: litPic(i, dark) });
+function warmPics() { const todo = [...RAYS.map(r => [RAY[r[0]], false]), ...DUSKS.map((d, i) => [i, true])]; const one = () => { const t = todo.shift(); if (!t) return; if (!document.hidden) litPic(...t); setTimeout(one, 350); }; setTimeout(one, 2500); }
 function lookSheet() {
   const row = (pic, name, now, fn) => el('button', { class: 'room', onclick: fn }, el('span', { class: 'pic', 'aria-hidden': 'true' }, pic), el('b', {}, name), el('small', {}, now), icon('down', 's'));
   const aa = el('i', { class: 'aa' }, 'Aa가'); aa.style.fontFamily = fontNow().fam + ',sans-serif';
@@ -104,8 +108,7 @@ function lightSheet() {
     for (const b of modes) { const k = b.dataset.k; b.setAttribute('aria-pressed', S.light === k); if (k !== 'auto') b.setAttribute('aria-expanded', S.light === k && open === k); }
     for (const b of bins) { b.row.hidden = S.light !== 'auto'; b.row.setAttribute('aria-expanded', open === b.k); b.said.textContent = b.now(); b.body.classList.toggle('open', open === b.k); b.body.inert = open !== b.k; }
   };
-  openSheet(topbar('화면', lookSheet), el('div', { class: 'seg bare3 light', role: 'group', 'aria-label': '낮과 밤' }, ...modes), ...bins.flatMap(b => [b.row, b.body]));
-  sync();
+  sync(); openSheet(topbar('화면', lookSheet), el('div', { class: 'seg bare3 light', role: 'group', 'aria-label': '낮과 밤' }, ...modes), ...bins.flatMap(b => [b.row, b.body]));
 }
 function fontSheet() {
   const useFont = async f => { await fontReady(f); S.font = f.id; await dissolve([$('.top'), $('.panel'), $('#shelf'), sheetIn.querySelector('.bar h2'), put], drawLook); labelUrl.clear(); picFor = null; const t = S.tracks.get(S.cur); if (t) showPicture(t); saveState(); };

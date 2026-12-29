@@ -588,7 +588,7 @@ function listSheet() {
       l ? el('button', { class: 'round', 'aria-label': `${name} 꺼내 보기`, onclick: () => jacketSheet(l) }, icon('more')) : null);
   };
   openSheet(el('h2', {}, '플리'), drawerButton(), el('div', { class: 'crate' }, lp('all', '모든 노래'), ...S.lists.filter(l => !l.eve).map(l => lp(l.id, l.name, l))),
-    buttons(el('button', { class: 'ghost', onclick: () => newList(l => show(l.id)) }, '새 플리')), el('div', { class: 'opts' }, notes.size ? opt('글', () => openBook(null, null, () => goBack(listSheet)), { right: `${notes.size}장` }) : null, opt('꾸미기', lookSheet, { right: '테마, 화면, 글꼴' })),
+    buttons(el('button', { class: 'ghost', onclick: () => newList(l => show(l.id)) }, '새 플리')), el('div', { class: 'opts' }, opt('글', () => openBook(null, null, () => goBack(listSheet)), { right: live().length ? `${live().length}장` : '' }), opt('꾸미기', lookSheet, { right: '테마, 화면, 글꼴' })),
     S.tracks.size ? el('p', { class: 'foot' }, `이 기기에 ${S.tracks.size}곡, ${sizeText(total)}가 저장돼 있어. 원본 파일은 따로 보관해 줘.`) : '');
 }
 function trackMenu(id) {
@@ -730,6 +730,6 @@ new ResizeObserver(layout).observe($('#hero')); addEventListener('resize', layou
   } catch (e) { console.error(e); toast('저장된 노래를 못 읽었어. 앱을 껐다 켜 봐.'); }
   drawModes(); drawRows(); if (!S.cur) drawStage(); drawPlay();
   drawLook(); fontReady(fontNow()).then(() => { if (S.font !== 'base' && S.cur) { labelUrl.clear(); picFor = null; showPicture(S.tracks.get(S.cur)); } }); Deck.mood({ look: S.look }); setRate(S.rate); $('#fader').setAttribute('aria-valuenow', S.rate); Deck.now('pit'); Deck.now('night'); Deck.now('look');
-  Deck.start($('#scene')).then(layout).catch(e => { console.error(e); $('#hero').classList.add('plain'); });
+  Deck.start($('#scene')).then(() => { layout(); warmPics(); }).catch(e => { console.error(e); $('#hero').classList.add('plain'); });
   if ('serviceWorker' in navigator && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

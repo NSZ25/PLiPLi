@@ -1,9 +1,9 @@
 'use strict';
 /* 속지: 플리 재킷 뒷면, 그리고 재킷 안에 든 책. 노래를 들으면서 쓴 글이 한 장씩 꽂힘. EVE에는 없음(편지는 letter.js).
-   글 하나 = kv 칸 note-<id>. 직접 넣은 종이 사진 = covers 칸 paper-<id>, 목록은 kv 칸 papers. 전부 이 기기 안에만 있음 */
+   글 하나 = kv 칸 note-<id>. 지운 글은 gone에 지운 때가 적힌 채 한 달 남아 있음. 직접 넣은 종이 사진 = covers 칸 paper-<id>, 목록은 kv 칸 papers. 전부 이 기기 안에만 있음 */
 
 const notes = new Map();
-let pen = { paper: 'black', tf: 'memo', bf: 'memo', size: 1, align: 'center' }, ownPapers = [];
+let pen = { paper: 'black', tf: 'memo', bf: 'memo', size: 1, align: 'center', count: 0 }, ownPapers = [];
 const paperPics = new Map(); // 직접 넣은 종이: { src, dark }
 const SIZES = [16, 17, 18.5, 20.5, 23, 26];
 const MEMO = { id: 'memo', name: 'KoPub바탕', fam: 'Memo,MemoMore,AppleMyungjo,serif', load: ['Memo'] };
@@ -14,20 +14,22 @@ const bookFam = () => (S.font === 'base' ? MEMO : fontNow()).fam;
 async function loadNotes() {
   const keys = (await DB.keys('kv').catch(() => [])).filter(k => String(k).startsWith('note-'));
   await Promise.all(keys.map(async k => { const n = await DB.get('kv', k).catch(() => null); if (n) notes.set(n.id, n); }));
+  for (const n of gonePages()) if (Date.now() - n.gone > KEEP) dropNote(n);
   Object.assign(pen, await DB.get('kv', 'pen').catch(() => null)); ownPapers = await DB.get('kv', 'papers').catch(() => null) || [];
   await Promise.all(ownPapers.map(async id => { const p = await DB.get('covers', 'paper-' + id).catch(() => null); if (p) paperPics.set(id, p); })); ownPapers = ownPapers.filter(id => paperPics.has(id));
 }
 const blank = n => !(n.title + n.text + n.src).trim();
 const byAge = (a, b) => a.at - b.at;
-const pagesOf = l => [...notes.values()].filter(n => n.list === l.id).sort(byAge);
+const KEEP = 30 * 864e5, live = () => [...notes.values()].filter(n => !n.gone), gonePages = () => [...notes.values()].filter(n => n.gone).sort((a, b) => b.gone - a.gone);
+const pagesOf = l => live().filter(n => n.list === l.id).sort(byAge);
 /* 모든 글: 플리 순서대로, 플리 없이 쓴 글은 맨 뒤 */
 const homeOf = n => S.lists.find(l => l.id === n.list) || null;
-const allPages = () => { const at = n => { const i = S.lists.findIndex(l => l.id === n.list); return i < 0 ? 1e9 : i; }; return [...notes.values()].sort((a, b) => at(a) - at(b) || byAge(a, b)); };
+const allPages = () => { const at = n => { const i = S.lists.findIndex(l => l.id === n.list); return i < 0 ? 1e9 : i; }; return live().sort((a, b) => at(a) - at(b) || byAge(a, b)); };
 const saveNote = n => blank(n) ? Promise.resolve() : DB.put('kv', { ...n }, 'note-' + n.id).catch(() => toast('글을 저장하지 못했어. 폰 저장 공간을 확인해 줘.'));
 const dropNote = n => { notes.delete(n.id); return DB.del('kv', 'note-' + n.id).catch(() => {}); };
 const keepPen = () => DB.put('kv', { ...pen }, 'pen').catch(() => {});
 /* 플리를 지워도 글은 남음 */
-const freeNotes = l => { for (const n of pagesOf(l)) { n.list = null; saveNote(n); } };
+const freeNotes = l => { for (const n of [...notes.values()]) if (n.list === l.id) { n.list = null; saveNote(n); } };
 const dayText = t => { const d = new Date(t), h = d.getHours(), y = d.getFullYear(); return `${y === new Date().getFullYear() ? '' : y + '년 '}${d.getMonth() + 1}월 ${d.getDate()}일 ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const headOf = n => n.title.trim() || n.text.trim().split('\n')[0].slice(0, 24) || n.src.trim() || '빈 종이';
 
@@ -151,7 +153,7 @@ function indexLeaf(b) {
     rows.push(el('li', {}, el('button', { class: 'row', 'data-id': n.id, onclick: () => goTo(n.id) }, t, el('i', {}, String(num.get(g))), n.song ? el('small', {}, n.song) : el('small', {}, dayText(n.at)))));
   }
   return el('section', { class: 'bpage index-leaf ' + (nightNow() ? 'black' : 'white') }, el('button', { class: 'lb back', 'aria-label': '뒤로', onclick: leaveBook }, icon('down')),
-    list.length ? el('button', { class: 'lb more', 'aria-label': '더 보기', onclick: () => indexMore(b) }, icon('more')) : null,
+    el('button', { class: 'lb more', 'aria-label': '더 보기', onclick: () => indexMore(b) }, icon('more')),
     el('div', { class: 'roll' }, el('h1', {}, b.src ? b.src.name : '글'), list.length ? el('ol', { class: 'toc' }, ...rows) : el('p', { class: 'noyet' }, '아직 쓴 글이 없어.\n깃펜을 누르면 첫 장이 생겨.')),
     el('button', { class: 'lb quill', 'aria-label': '새 글 쓰기', onclick: () => { const n = newNote(b.src); b.at = n.id; turnTo(n.id, 1); b.cur.start(); } }, icon('quill')));
 }
@@ -164,11 +166,17 @@ function takePen() { const l = listOf(S.from), home = l && !l.eve ? l : null, n 
 
 /* 글 한 장 */
 function noteLeaf(b, n) {
-  const area = (cls, key, label, hint, max) => el('textarea', { class: cls, value: n[key], rows: 1, maxLength: max, placeholder: hint, 'aria-label': label, autocapitalize: 'off', oninput: e => { n[key] = e.target.value; fit(e.target); touchNote(n); follow(e.target); } });
+  const area = (cls, key, label, hint, max) => el('textarea', { class: cls, value: n[key], rows: 1, maxLength: max, placeholder: hint, 'aria-label': label, autocapitalize: 'off', oninput: e => { n[key] = e.target.value; past.wrote(key); fit(e.target); touchNote(n); follow(e.target); page.line?.tally?.(); } });
   const fit = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
   const title = area('n-title', 'title', '제목', '제목', 80), text = area('n-text', 'text', '글', '여기에 써 봐.', 40000), from = area('n-src', 'src', '작가와 작품', '', 120);
   title.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); text.focus(); } }); from.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); from.blur(); } });
   from.addEventListener('blur', () => { if (/^[『』\s]*$/.test(from.value)) { from.value = n.src = ''; touchNote(n); } from.classList.toggle('off', !from.value); }); from.classList.toggle('off', !n.src);
+  /* 되돌리기, 다시 하기: 바뀐 칸의 바뀐 자리로 커서를 옮겨 줌 */
+  const areas = { title, text, src: from }, past = steps(n, to => {
+    const k = Object.keys(areas).find(k => n[k] !== to[k]), a = areas[k], [, tail] = apart(n[k], to[k]); if (composing) { b.busy = true; a.blur(); composing = false; }
+    for (const j in areas) if (n[j] !== to[j]) { n[j] = areas[j].value = to[j]; fit(areas[j]); } from.classList.toggle('off', !n.src && a !== from); a.focus({ preventScroll: true }); b.busy = false; const c = a.value.length - tail; a.setSelectionRange(c, c); touchNote(n); follow(a);
+  });
+  let composing = false;
   const roll = el('div', { class: 'roll', onclick: e => { if (e.target === roll && !b.turning) { text.focus(); text.setSelectionRange(text.value.length, text.value.length); } } }, title, el('time', {}, dayText(n.at)), text, from), foot = el('div', { class: 'foot-line' });
   const t = S.tracks.get(n.track), order = b.src ? b.seq() : b.seq().filter(x => (homeOf(x)?.id || '') === (homeOf(n)?.id || ''));
   const song = !n.song ? el('span') : el(t ? 'button' : 'span', { class: 'heard', 'aria-label': t ? `「${n.song}」 듣기` : n.song, onclick: () => { if (t) hearAgain(n); } }, el('i', { class: 'spot' }), n.song);
@@ -176,34 +184,63 @@ function noteLeaf(b, n) {
   const page = el('section', { class: 'bpage note-leaf', 'data-id': n.id }, b.spread ? null : el('button', { class: 'lb back', 'aria-label': '차례로', onclick: () => { if (b.writing) document.activeElement.blur(); if (b.fresh) return leaveBook(); turnTo(null, -1); } }, icon('down')),
     el('button', { class: 'lb more', 'aria-label': '더 보기', onclick: () => noteMore(b, n) }, icon('more')), roll, foot);
   const look = () => {
-    dressPaper(page, n.paper); const f = penFont(n.tf), g = penFont(n.bf), s = (SIZES[n.size] || SIZES[1]) * (innerWidth >= 700 ? 1.14 : 1); page.classList.toggle('to-left', n.align === 'left');
+    dressPaper(page, n.paper); const f = penFont(n.tf), g = penFont(n.bf), s = (SIZES[n.size] || SIZES[1]) * (innerWidth >= 700 ? 1.14 : 1); page.classList.toggle('to-left', n.align === 'left'); page.classList.toggle('to-right', n.align === 'right');
     title.style.fontFamily = f.fam; title.style.fontSize = s * 1.32 + 'px'; text.style.fontFamily = from.style.fontFamily = g.fam; text.style.fontSize = s + 'px';
     Promise.all([fontReady(f), fontReady(g)]).then(() => { for (const x of [title, text, from]) fit(x); }).catch(() => {}); for (const x of [title, text, from]) fit(x);
   };
   /* 쓰는 줄이 도구 줄에 가리지 않게 */
   const follow = a => { const v = a.value, end = a.selectionEnd; if (v.indexOf('\n', end) >= 0 || !roll.clientHeight) return; const r = a.getBoundingClientRect(), z = roll.getBoundingClientRect(), over = r.bottom + 14 - z.bottom; if (over > 0) roll.scrollTop += over; };
-  let off = 0; const line = () => { if (page.line) return; const w = penLine(b, n, { page, look, title, text, from, foot }); page.line = w; foot.replaceWith(w); glide(w, [{ opacity: 0 }, { opacity: 1 }], { duration: 260 }); };
+  let off = 0; const line = () => { if (page.line) return; const w = penLine(b, n, { page, look, title, text, from, foot, past }); page.line = w; foot.replaceWith(w); glide(w, [{ opacity: 0 }, { opacity: 1 }], { duration: 260 }); };
   const calmDown = () => { if (!page.line || b.busy) return; page.line.replaceWith(foot); page.line = null; b.writing = null; b.desk.classList.remove('writing'); glide(foot, [{ opacity: 0 }, { opacity: 1 }], { duration: 260 }); flushNote(); if (b.index) { const i = indexLeaf(b); b.index.replaceWith(i); b.index = i; mark(b); } };
   page.addEventListener('focusin', e => { clearTimeout(off); if (!e.target.matches('textarea')) return; page.last = e.target; b.writing = n; b.desk.classList.add('writing'); line(); page.line.sync?.(); });
   page.addEventListener('focusout', () => { clearTimeout(off); off = setTimeout(() => { if (!page.contains(document.activeElement) || !document.activeElement.matches('textarea')) calmDown(); }, 160); });
+  page.addEventListener('compositionstart', () => { composing = true; }); page.addEventListener('compositionend', () => { composing = false; });
+  page.addEventListener('beforeinput', e => { if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') { e.preventDefault(); past[e.inputType === 'historyUndo' ? 'undo' : 'redo'](); page.line?.tally?.(); } });
+  page.addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (!(e.metaKey || e.ctrlKey) || (k !== 'z' && k !== 'y')) return; e.preventDefault(); past[k === 'y' || e.shiftKey ? 'redo' : 'undo'](); page.line?.tally?.(); });
   page.start = () => { title.focus({ preventScroll: true }); }; page.note = n; look(); requestAnimationFrame(look); return page;
 }
 function hearAgain(n) { const l = homeOf(n), id = n.track; if (S.cur === id && au.src) { if (au.paused) go(); toast(`「${n.song}」 나오는 중이야.`); return; } S.from = l && l.ids.includes(id) ? l.id : 'all'; if (S.shuffle) remix(id); drawBands(); playTrack(id); toast(`「${n.song}」 틀었어.`); }
 
-/* 키보드 바로 위 한 줄. 노래 / 종이, 글꼴, 크기, 맞춤 / 글꼴 고르기가 같은 줄에서 바뀜 */
+/* 두 글이 앞뒤로 몇 글자씩 같은지 */
+function apart(a, b) { let i = 0, j = 0; const m = Math.min(a.length, b.length); while (i < m && a[i] === b[i]) i++; while (j < m - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++; return [i, j]; }
+/* 되돌리기 한 걸음 = 낱말 하나, 이어서 지운 덩어리 하나, 붙여 넣은 덩어리 하나.
+   아이폰 한글 자판은 글자를 합칠 때마다 지웠다 다시 쓰니까, 지우자마자 바로 쓰면 지운 걸로 안 침 */
+function steps(n, apply) {
+  const past = [], next = [], keys = ['title', 'text', 'src'], snap = () => ({ title: n.title, text: n.text, src: n.src }), same = (a, b) => keys.every(k => a[k] === b[k]);
+  let prev = snap(), held = null, tm = 0, kind = '', last = '';
+  const push = s => { if (!past.length || !same(past.at(-1), s)) { past.push(s); if (past.length > 300) past.shift(); } }, letGo = () => { clearTimeout(tm); if (held) push(held); held = null; };
+  const go = (out, into) => { letGo(); const now = snap(); let to = out.pop(); while (to && same(to, now)) to = out.pop(); if (!to) return; into.push(now); apply(to); prev = snap(); kind = ''; };
+  return {
+    wrote(key) {
+      const now = snap(), a = prev[key], b = now[key]; if (a === b) return; next.length = 0; const [i, j] = apart(a, b), cut = a.length - i - j, put = b.slice(i, b.length - j);
+      if (key !== last) { letGo(); push(prev); }
+      if (!put) { if (kind !== 'cut') { held = prev; clearTimeout(tm); tm = setTimeout(letGo, 90); } kind = 'cut'; }
+      else if (held) { clearTimeout(tm); held = null; kind = 'put'; }
+      else { if (cut ? cut > 2 || put.length > 2 : put.length > 2 || kind === 'cut' || kind === 'paste' || put[0] === '\n' || (!/\s/.test(put[0]) && (!i || /\s/.test(b[i - 1])))) push(prev); kind = put.length > 2 ? 'paste' : 'put'; }
+      last = key; prev = now;
+    },
+    undo: () => go(past, next), redo: () => go(next, past), can: () => { const now = snap(); return [!!held || past.some(s => !same(s, now)), next.length > 0]; },
+  };
+}
+/* 얼마나 썼는지. 누를 때마다 세는 법이 바뀜 */
+const COUNTS = [t => `${[...t.replace(/\n/g, '')].length.toLocaleString()}자`, t => `공백 빼고 ${[...t.replace(/\s/g, '')].length.toLocaleString()}자`, t => `원고지 ${Math.ceil([...t.replace(/\n/g, '')].length / 200).toLocaleString()}장`];
+const ALIGNS = [['center', '가운데로 맞추기'], ['left', '왼쪽으로 맞추기'], ['right', '오른쪽으로 맞추기']];
+
+/* 키보드 바로 위 한 줄. 되돌리기, 글자 수 / 종이, 글꼴, 크기, 맞춤 / 글꼴 고르기가 같은 줄에서 바뀜 */
 function penLine(b, n, p) {
   const bar = el('div', { class: 'penline', onmousedown: e => { if (!e.target.closest('input')) e.preventDefault(); } }); let mode = '';
   const keep = k => { pen[k] = n[k]; keepPen(); touchNote(n); p.look(); };
   const inTitle = () => p.page.last === p.title;
   const views = {
-    '': () => [el('span', { class: 'sg' }, n.song ? el('i', { class: 'spot' }) : null, n.song), el('button', { 'aria-label': '작가와 작품 적기', onclick: () => { if (!p.from.value) p.from.value = '『』'; p.from.classList.remove('off'); n.src = p.from.value; p.look(); p.from.focus(); const i = p.from.value.lastIndexOf('』'); p.from.setSelectionRange(i, i); } }, icon('quote')),
+    '': () => [el('button', { class: 'undo', 'aria-label': '되돌리기', onclick: () => { p.past.undo(); bar.tally(); } }, icon('undo')), el('button', { class: 'redo', 'aria-label': '다시 하기', onclick: () => { p.past.redo(); bar.tally(); } }, icon('redo')),
+      el('button', { class: 'tally', onclick: () => { pen.count = ((pen.count || 0) + 1) % COUNTS.length; keepPen(); bar.tally(); glide(bar.querySelector('.tally'), [{ opacity: 0 }, { opacity: 1 }], { duration: 260 }); } }), el('button', { 'aria-label': '작가와 작품 적기', onclick: () => { if (!p.from.value) p.from.value = '『』'; p.from.classList.remove('off'); n.src = p.from.value; p.look(); p.from.focus(); const i = p.from.value.lastIndexOf('』'); p.from.setSelectionRange(i, i); } }, icon('quote')),
       el('button', { class: 'aa2', 'aria-label': '종이와 글꼴', onclick: () => show('tools') }, 'Aa')],
     tools: () => {
       const own = paperPics.has(n.paper), dots = el('div', { class: 'pps', role: 'group', 'aria-label': '종이' }, ...['black', 'white', ...ownPapers].map(id => { const d = el('button', { class: 'pp ' + (id === 'black' || id === 'white' ? id : 'own-pp'), 'data-id': id, 'aria-label': id === 'black' ? '검은 종이' : id === 'white' ? '흰 종이' : '넣은 종이', 'aria-pressed': String(n.paper === id), onclick: () => { n.paper = id; keep('paper'); tintBar(); show('tools'); } }); if (paperPics.has(id)) d.style.setProperty('--pic', `url("${paperPics.get(id).src}")`); return d; }),
         el('button', { class: 'pp put', 'aria-label': '내 종이 넣기', onclick: () => pickPaper() }, icon('plus', 's')));
       if (own) dots.querySelector('[aria-pressed=true]').after(el('button', { class: 'word-btn', onclick: async () => { const id = n.paper; if ([...notes.values()].some(x => x !== n && x.paper === id)) return toast('다른 글이 쓰고 있는 종이야.'); n.paper = 'black'; const gone = dropPaper(id); keep('paper'); tintBar(); show('tools'); await gone; } }, '빼기'));
       return [dots, el('button', { class: 'word-btn fnt', onclick: () => show('fonts') }, '글꼴'), el('div', { class: 'sizes' }, el('button', { 'aria-label': '글씨 작게', onclick: () => size(-1) }, '가'), el('button', { class: 'bigger', 'aria-label': '글씨 크게', onclick: () => size(1) }, '가')),
-        el('button', { 'aria-label': n.align === 'left' ? '가운데로 맞추기' : '왼쪽으로 맞추기', onclick: () => { n.align = n.align === 'left' ? 'center' : 'left'; keep('align'); show('tools'); } }, icon(n.align === 'left' ? 'left' : 'center')), el('button', { class: 'x', 'aria-label': '닫기', onclick: () => show('') }, icon('x', 's'))];
+        aligner(), el('button', { class: 'x', 'aria-label': '닫기', onclick: () => show('') }, icon('x', 's'))];
     },
     fonts: () => {
       const k = inTitle() ? 'tf' : 'bf', word = ((inTitle() ? n.title : n.text).trim().split(/\s+/)[0] || (inTitle() ? '제목' : '밤의 글')), cut = word.slice(0, /[ㄱ-힣]/.test(word) ? 4 : 8), all = penFonts(), sel = penFont(n[k]);
@@ -211,10 +248,17 @@ function penLine(b, n, p) {
       return [row, el('button', { class: 'x', 'aria-label': '돌아가기', onclick: () => show('tools') }, icon('x', 's'))];
     },
   };
+  /* 좁으면 하나를 눌러 가운데, 왼쪽, 오른쪽으로 돌리고, 넓으면 셋을 다 보여 줌 */
+  const aligner = () => {
+    const at = Math.max(0, ALIGNS.findIndex(a => a[0] === n.align)), set = i => { n.align = ALIGNS[i][0]; keep('align'); show('tools'); };
+    if (innerWidth >= 700) return el('div', { class: 'aligns', role: 'group', 'aria-label': '맞춤' }, ...[1, 0, 2].map(i => [i, ...ALIGNS[i]]).map(([i, k, name]) => el('button', { 'aria-label': name, 'aria-pressed': String(i === at), onclick: () => set(i) }, icon(k))));
+    const to = (at + 1) % 3; return el('button', { class: 'one-align', 'aria-label': ALIGNS[to][1], onclick: () => { set(to); pop(bar.querySelector('.one-align svg')); } }, icon(ALIGNS[at][0]));
+  };
+  bar.tally = () => { const c = bar.querySelector('.tally'); if (!c) return; const t = COUNTS[pen.count || 0](n.text), [u, r] = p.past.can(); c.textContent = t; c.setAttribute('aria-label', t + ', 눌러서 세는 법 바꾸기'); bar.querySelector('.undo').setAttribute('aria-disabled', String(!u)); bar.querySelector('.redo').setAttribute('aria-disabled', String(!r)); };
   const size = d => { n.size = Math.min(SIZES.length - 1, Math.max(0, (n.size ?? 1) + d)); keep('size'); };
   const pickPaper = () => { const f = $('#pic'); f.value = ''; b.busy = true; const done = () => { b.busy = false; p.page.last?.focus({ preventScroll: true }); }; f.onchange = async () => { const id = f.files[0] && await addPaper(f.files[0]); if (id) { n.paper = id; keep('paper'); tintBar(); show('tools'); } done(); }; f.addEventListener('cancel', done, { once: true }); f.click(); };
-  const show = m => { const moved = m !== mode; mode = m; const at = bar.querySelector('.pps')?.scrollLeft || 0; bar.replaceChildren(...views[m]().filter(Boolean)); bar.className = 'penline ' + (m ? 'in-' + m : ''); const q = bar.querySelector('.pps'); if (q) { q.scrollLeft = at; const z = q.querySelector('[aria-pressed=true]'), end = z.nextElementSibling?.matches('.word-btn') ? z.nextElementSibling : z, l0 = z.offsetLeft - q.offsetLeft, r0 = end.offsetLeft + end.offsetWidth - q.offsetLeft; if (l0 < q.scrollLeft + 8) q.scrollLeft = l0 - 14; else if (r0 > q.scrollLeft + q.clientWidth - 12) q.scrollLeft = r0 - q.clientWidth + 16; } if (moved) for (const [i, c] of [...bar.children].entries()) glide(c, [{ opacity: 0, transform: 'translateY(7px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 22, fill: 'backwards' }); };
-  bar.sync = () => { if (mode === 'fonts') show('fonts'); }; bar.replaceChildren(...views['']().filter(Boolean)); return bar;
+  const show = m => { const moved = m !== mode; mode = m; const at = bar.querySelector('.pps')?.scrollLeft || 0; bar.replaceChildren(...views[m]().filter(Boolean)); bar.tally(); bar.className = 'penline ' + (m ? 'in-' + m : ''); const q = bar.querySelector('.pps'); if (q) { q.scrollLeft = at; const z = q.querySelector('[aria-pressed=true]'), end = z.nextElementSibling?.matches('.word-btn') ? z.nextElementSibling : z, l0 = z.offsetLeft - q.offsetLeft, r0 = end.offsetLeft + end.offsetWidth - q.offsetLeft; if (l0 < q.scrollLeft + 8) q.scrollLeft = l0 - 14; else if (r0 > q.scrollLeft + q.clientWidth - 12) q.scrollLeft = r0 - q.clientWidth + 16; } if (moved) for (const [i, c] of [...bar.children].entries()) glide(c, [{ opacity: 0, transform: 'translateY(7px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 22, fill: 'backwards' }); };
+  bar.sync = () => { if (mode === 'fonts') show('fonts'); }; bar.replaceChildren(...views['']().filter(Boolean)); bar.tally(); return bar;
 }
 
 /* ───────── 넘기기 ─────────
@@ -249,16 +293,62 @@ const beside = (b, dir) => { const o = b.seq().filter(n => !blank(n) || n.id ===
 
 /* ───────── 더 보기, 파일로 꺼내기 ───────── */
 const plain = n => [n.title.trim(), dayText(n.at) + (n.song ? `, ${n.song}` : ''), '', n.text.replace(/\s+$/, ''), n.src.trim() ? '\n' + n.src.trim() : ''].filter((s, i) => i !== 0 || s).join('\n').replace(/\n+$/, '');
-async function takeOut(list, name) {
-  const file = new File([list.map(plain).join('\n\n\n') + '\n'], name.replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 60) + '.txt', { type: 'text/plain' });
-  try { if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file] }); const u = URL.createObjectURL(file), a = el('a', { href: u, download: file.name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 9000); } catch (e) { if (e.name !== 'AbortError') toast('파일로 꺼내지 못했어. 한 번 더 해 봐.'); }
+const fileName = (name, ext) => (name.replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 60) || '글') + ext;
+/* 공유 창으로 꺼내고, 공유 창이 없으면 내려받기 */
+async function handOut(file) {
+  try { if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file] }); const u = URL.createObjectURL(file), a = el('a', { href: u, download: file.name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 9000); }
+  catch (e) { if (e.name === 'NotAllowedError') openSheet(el('h2', {}, '다 됐어'), el('p', { class: 'sub' }, file.name), buttons(cancel(), el('button', { class: 'ink', onclick: () => { closeSheet(); handOut(file); } }, '파일로 꺼내기'))); else if (e.name !== 'AbortError') toast('파일로 꺼내지 못했어. 한 번 더 해 봐.'); }
 }
-function indexMore(b) { const { src, back } = b, list = b.seq(), at = b.spread ? b.at : null; openSheet(topbar(src ? src.name : '글', () => openBook(src, at, back)), el('div', { class: 'opts' }, opt(`글 ${list.length}장 파일로 꺼내기`, () => takeOut(list, src ? src.name : '글')))); }
+const takeOut = (list, name) => handOut(new File([list.map(plain).join('\n\n\n') + '\n'], fileName(name, '.txt'), { type: 'text/plain' }));
+
+/* 책으로 꺼내기: 글과 함께 직접 넣은 종이, 글꼴, 플리 이름까지. 이 파일은 그대로 다시 넣을 수 있음 */
+const toB64 = buf => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = no; r.readAsDataURL(new Blob([buf])); });
+async function takeBook(list, name) {
+  const papers = {}, fonts = {}, lists = {};
+  for (const n of list) {
+    if (paperPics.has(n.paper)) papers[n.paper] = paperPics.get(n.paper); const h = homeOf(n); if (h) lists[h.id] = h.name;
+    for (const f of [n.tf, n.bf]) { const o = ownFonts.find(x => x.id === f); if (!o || fonts[o.own]) continue; const x = await DB.get('covers', 'font-' + o.own).catch(() => null); if (x) fonts[o.own] = { name: o.name, adj: o.adj, data: await toB64(x.buf) }; }
+  }
+  const d = new Date(), day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(v => String(v).padStart(2, '0')).join('-');
+  return handOut(new File([JSON.stringify({ app: 'PLiPLi', kind: 'book', v: 1, made: Date.now(), notes: list, papers, fonts, lists })], fileName(`${name} ${day}`, '.json'), { type: 'application/json' }));
+}
+/* 꺼낸 책 넣기. 같은 글이 있으면 나중에 고친 쪽을 남기고, 밀려난 글도 버리지 않고 지운 글에 둠 */
+async function putBook(file) {
+  let d; try { d = JSON.parse(await file.text()); if (d?.app !== 'PLiPLi' || d.kind !== 'book' || !Array.isArray(d.notes)) throw 0; } catch { toast('「책으로 꺼내기」로 만든 파일이 아니야.'); return false; }
+  const str = (v, m) => typeof v === 'string' ? v.slice(0, m) : '', okId = v => typeof v === 'string' && /^[\w-]{4,40}$/.test(v), num = (v, o) => Number.isFinite(v) ? v : o, names = d.lists || {}; let added = 0, had = 0, lost = 0;
+  try {
+    for (const [id, p] of Object.entries(d.papers || {})) { if (!okId(id) || paperPics.has(id) || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p?.src)) continue; try { await imageFrom(p.src); } catch { continue; } const q = { src: p.src, dark: !!p.dark, tone: /^#[0-9a-f]{6}$/i.test(p.tone) ? p.tone : p.dark ? '#141210' : '#efeae0' }; await DB.put('covers', q, 'paper-' + id); paperPics.set(id, q); ownPapers = [...ownPapers, id]; await DB.put('kv', ownPapers, 'papers'); }
+    for (const [id, f] of Object.entries(d.fonts || {})) { if (!okId(id) || ownFonts.some(o => o.own === id)) continue; try { const buf = Uint8Array.from(atob(str(f?.data, 6e7)), c => c.charCodeAt(0)).buffer, adj = Math.min(150, Math.max(80, num(f.adj, 100))), o = asOwn({ id, adj, name: str(f.name, 40) || '내 글꼴' }); o.face = await face(id, buf, adj); await DB.put('covers', { buf }, 'font-' + id); ownFonts.push(o); await keepOwnFonts(); } catch { /* 못 읽는 글꼴이면 바탕으로 보임 */ } }
+  } catch { toast('저장 공간이 모자라서 못 넣었어. 공간을 비우고 다시 해 줘.'); return false; }
+  const fontOk = v => penFonts().some(f => f.id === v) ? v : 'memo';
+  for (const r of d.notes) {
+    if (!r || !okId(r.id)) continue; const home = S.lists.find(l => l.id === r.list) || S.lists.find(l => !l.eve && l.name === names[r.list]), song = str(r.song, 300), t = S.tracks.get(r.track) || (song && [...S.tracks.values()].find(x => x.title === song)), at = num(r.at, Date.now());
+    const n = { id: r.id, list: home ? home.id : null, track: t ? t.id : null, song, title: str(r.title, 80), text: str(r.text, 40000), src: str(r.src, 120), at, edit: num(r.edit, at), paper: r.paper === 'white' || paperPics.has(r.paper) ? r.paper : 'black', tf: fontOk(r.tf), bf: fontOk(r.bf), size: Math.min(SIZES.length - 1, Math.max(0, num(r.size, 1) | 0)), align: ALIGNS.some(a => a[0] === r.align) ? r.align : 'center' }; if (blank(n)) continue;
+    const old = notes.get(n.id), diff = old && ['title', 'text', 'src'].some(k => old[k] !== n[k]); if (old && !old.gone && (!diff || old.edit >= n.edit)) { had++; continue; }
+    try { if (diff) { const c = { ...old, id: uid(), gone: Date.now() }; await DB.put('kv', c, 'note-' + c.id); notes.set(c.id, c); } await DB.put('kv', n, 'note-' + n.id); notes.set(n.id, n); added++; } catch { lost++; }
+  }
+  toast(lost ? `저장 공간이 모자라서 ${lost}장은 못 넣었어.` : added ? `글 ${added}장 넣었어.${had ? ` ${had}장은 이미 있었어.` : ''}` : had ? '이미 다 있는 글이야.' : '이 파일에는 글이 없어.'); return true;
+}
+function indexMore(b) {
+  const { src, back } = b, list = b.seq(), at = b.spread ? b.at : null, again = () => openBook(src, at, back), here = () => indexMore(b), name = src ? src.name : '글', gone = gonePages().length;
+  openSheet(topbar(name, again), el('div', { class: 'opts' }, list.length ? opt('책으로 꺼내기', () => takeBook(list, name), { right: '다시 넣을 수 있어' }) : null, list.length ? opt('글자만 꺼내기', () => takeOut(list, name), { right: 'txt' }) : null,
+    opt('꺼낸 책 넣기', () => { const f = $('#ttf'); f.value = ''; f.onchange = async () => { if (f.files[0] && await putBook(f.files[0])) goBack(() => openBook(src, null, back)); }; f.click(); }), gone ? opt('지운 글', () => goneSheet(here), { right: `${gone}장` }) : null));
+}
+/* 지운 글: 한 달 동안 그대로 두고, 여기서 되살림 */
+function goneSheet(back) {
+  const list = gonePages(); if (!list.length) return back();
+  openSheet(topbar('지운 글', back), el('div', { class: 'opts' }, ...list.map(n => opt(headOf(n), () => goneOne(n, back), { right: `${Math.max(1, Math.ceil((n.gone + KEEP - Date.now()) / 864e5))}일 남음` }))));
+}
+function goneOne(n, back) {
+  const list = () => goneSheet(back), p = el('p', { class: 'peek' }, [n.text.trim(), n.src.trim()].filter(Boolean).join('\n\n').slice(0, 600)); p.style.fontFamily = penFont(n.bf).fam;
+  openSheet(topbar(headOf(n), list), p, buttons(el('button', { class: 'ghost', onclick: () => confirmSheet(`「${headOf(n)}」 지금 없앨까?`, '이건 되돌릴 수 없어.', '없애기', () => { dropNote(n); toast('없앴어.'); }) }, '지금 없애기'),
+    el('button', { class: 'ink', onclick: () => { delete n.gone; if (!homeOf(n)) n.list = null; saveNote(n); toast(homeOf(n) ? `「${homeOf(n).name}」 속지로 되살렸어.` : '되살렸어. 「글」에 있어.'); goBack(list); } }, '되살리기')));
+}
 function noteMore(b, n) {
   if (b.writing) document.activeElement?.blur?.(); const { src, back } = b, again = () => openBook(src, n.id, back), lists = S.lists.filter(l => !l.eve && l.id !== n.list);
   openSheet(topbar(headOf(n), again), el('div', { class: 'opts' },
     opt('글 복사하기', () => { navigator.clipboard?.writeText([n.title.trim(), n.text.trim(), n.src.trim()].filter(Boolean).join('\n\n')).then(() => { toast('복사했어.'); goBack(again); }, () => toast('복사하지 못했어. 글을 길게 눌러서 복사해 줘.')); }),
     opt('파일로 꺼내기', () => takeOut([n], headOf(n))),
     lists.length ? opt('다른 플리 속지로 옮기기', () => openSheet(topbar('어느 속지에 꽂을까?', () => noteMore(b, n)), el('div', { class: 'opts' }, ...lists.map(l => opt(l.name, () => { n.list = l.id; saveNote(n); toast(`「${l.name}」 속지로 옮겼어.`); goBack(() => openBook(src, src ? null : n.id, back)); }))))) : null,
-    opt('글 지우기', () => confirmSheet(`「${headOf(n)}」 글을 지울까?`, '지우면 되돌릴 수 없어.', '지우기', () => { dropNote(n); openBook(src, null, back); toast('글 지웠어.'); }), { cls: 'bad' })));
+    opt('글 지우기', () => { n.gone = Date.now(); saveNote(n); goBack(() => openBook(src, null, back)); toast('지웠어. 한 달 동안 「지운 글」에서 되살릴 수 있어.'); }, { cls: 'bad' })));
 }

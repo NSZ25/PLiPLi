@@ -53,6 +53,8 @@ function openSheet(...kids) {
   queueMicrotask(() => { if (!sheet.open || closing) return; arrive(t, g, box, fresh, full, start, hole); });
 }
 const arise = () => glide(sheet, innerWidth >= 700 ? [{ opacity: 0, transform: 'translateY(34px) scale(.955)' }, { opacity: 1, transform: 'none' }] : [{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: innerWidth >= 700 ? 440 : 520 });
+/* 안에서 펼쳐지는 것이 있어도 다 펼쳐진 뒤의 높이를 잼 */
+const tall = () => { sheet.classList.add('measuring'); const h = sheet.offsetHeight; sheet.classList.remove('measuring'); return h; };
 /* 재킷 자리만큼만 보이게 오려 둠 */
 const holeOf = r => `inset(${Math.max(0, r.top)}px ${Math.max(0, innerWidth - r.right)}px ${Math.max(0, innerHeight - r.bottom)}px ${Math.max(0, r.left)}px round 3px)`;
 function arrive(t, g, box, fresh, full, start, hole) {
@@ -66,7 +68,7 @@ function arrive(t, g, box, fresh, full, start, hole) {
       sheet.append(g); const to = t.to().getBoundingClientRect(); run(g, [{ clipPath: 'inset(0px 0px 0px 0px round 0px)' }, { clipPath: holeOf(to) }], { duration: 480, fill: 'forwards' }); run(g, [{ opacity: 1 }, { opacity: 0 }], { duration: 170, delay: 330, fill: 'forwards' }); run(g.firstChild, [{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' });
     } else if (isBook) { run(g, [{ opacity: 1 }, { opacity: 1 }], { duration: 280 }); run(sheet, [{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' }); } else { run(g, [{ opacity: 1 }, { opacity: letter ? 1 : 0 }], { duration: 300, easing: 'ease-out', fill: 'forwards' }); if (!letter) { const a = arise(); if (a) running.push(a); } }
   } else {
-    const W = sheet.clientWidth, h0 = box.height, h1 = sheet.offsetHeight, d = { duration: 460 }, goal = t.to?.(), end = goal ? inSheet(goal) : null; sheet.classList.add('moving');
+    const W = sheet.clientWidth, h0 = box.height, h1 = tall(), d = { duration: 460 }, goal = t.to?.(), end = goal ? inSheet(goal) : null; sheet.classList.add('moving');
     if (start && end) { // 고른 봉투가 제자리로 날아옴
       const s = start.w / end.w, fly = `translate(${start.x - end.x}px,${start.y - end.y}px) scale(${s})`;
       if (t.way === 'zoom') { t.from.style.visibility = 'hidden'; goal.style.transformOrigin = '0 0'; run(goal, [{ transform: fly }, { transform: 'none' }], { duration: 560 }); for (const n of goal.parentNode.children) if (n !== goal) run(n, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 240, fill: 'backwards' }); for (const n of sheetIn.children) if (!n.contains(goal)) run(n, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 160, fill: 'backwards' }); run(g, [{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }); }
