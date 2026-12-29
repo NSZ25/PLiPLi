@@ -23,7 +23,8 @@
 
 ## 꾸미기
 - 지금 모습은 테마 `base`(기본)다. 새 테마는 look.js의 `THEMES`에 한 줄, style.css에 `[data-skin=이름]` 색을 더해서 만든다. 기본 테마는 지우지 않는다.
-- 밤 화면은 지금 그대로 둔다. 낮에 드는 빛은 창틀 그림자를 쓰지 않는다. 종류는 turntable.js의 `LS`에 있다.
+- 낮에 드는 빛(look.js `RAYS`)과 밤 분위기(look.js `DUSKS`)는 따로다. 낮 빛을 밤에 그대로 쓰지 않는다. 그림은 turntable.js의 `LS`, 밤 색은 `NIGHTS`에 있고 순서가 `DUSKS`와 같다. 창틀 그림자는 쓰지 않는다. 밤 기본인 `lamp`는 바꾸지 않는다.
+- 밤 분위기는 노래가 나올 때만 움직인다. 멈추면 화면도 멈춰서 배터리를 아낀다.
 - 글꼴은 무료 라이선스인 것만 `fonts/`에 넣고 look.js `FONTS`, style.css `@font-face`, index.html CSP `font-src`, sw.js `LAZY`, `fonts/LICENSES.txt`를 같이 고친다.
 - 창은 폼처럼 만들지 않는다. 이름과 설명은 그 자리에서 바로 고치고, EVE 연도는 라디오 눈금으로 맞춘다.
 
@@ -33,4 +34,5 @@
 - 봉투는 겹쳐서 그린다: `eve-in`(안쪽), `eve-pocket`(앞주머니), `eve-under-*`(뚜껑 밑 레이스와 그림자), `eve-flap`(뚜껑). 겹 사이에 겉감을 깐다. 봉투 크기 318x214, 둘레 26.
 - `eve-seal`, `eve-bow`는 색 없이 빛의 밝기만 담은 회색 판이다. `sealOf(색)`, `bowOf(색)`으로 어떤 색이든 입힌다.
 - `eve-frame`은 9조각 틀(모서리 146px, 레이스 무늬 하나 96px)이고 `border-image`로 이어진다.
+- 봉인, 리본, 편지지 색은 정해진 다섯 색과 스펙트럼 칸(letter.js `mixer`)에서 고른다. 고른 색은 `env`에 `#rrggbb`로 들어간다.
 - EVE 화면은 송명과 고운바탕(`--serif`, `--hand`)을 쓴다. 굵은 고딕, 두꺼운 테두리, 납작한 상자는 쓰지 않는다.

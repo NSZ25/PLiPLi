@@ -12,7 +12,7 @@ const Deck = (() => {
   const VS = 'attribute vec2 a;uniform vec4 S;varying vec2 p;void main(){p=vec2(mix(S.x,S.y,a.x*.5+.5),mix(S.z,S.w,.5-a.y*.5));gl_Position=vec4(a,0.,1.);}';
   const FS = `precision highp float;varying vec2 p;
 uniform sampler2D da,db,dc,arm,shape,c0,c1,band,lit;
-uniform vec4 LB;uniform float fx,oy,ky,night,rot,th,lift,rec,look,mixc,lamp,sun;uniform vec3 press,floorc;
+uniform vec4 LB;uniform vec3 NA,NC,NM;uniform float pool;uniform float fx,oy,ky,night,rot,th,lift,rec,look,mixc,lamp,sun;uniform vec3 press,floorc;
 const vec2 C=vec2(.446,.640),P=vec2(.893,.232);const float RV=.404,RL=.146;
 float h1(float x){return fract(sin(x*127.1)*43758.5453);}
 float h2(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
@@ -34,9 +34,10 @@ void main(){
   for(int i=0;i<3;i++){float x=i==0?kx.x:i==1?kx.y:kx.z,r=i==0?kr.x:i==1?kr.y:kr.z,pr=i==0?press.x:i==1?press.y:press.z;vec2 o=vec2(x,.1475);float e=length(kq-o);if(e<r+.002){g=o+(kq-o)*(1.+.035*pr);d=(1.-.13*pr-.10*pr*smoothstep(r*.5,r,e))*(1.+1.05*night*smoothstep(r,r-.006,e));}}
   vec3 k=dec(vec2((g.x+.18)/1.359829,(1.102564+g.y)/1.397436))/flatAt(g)*d;ra=mix(ra,k,kw);}
  float low=1.-(1.-smoothstep(oy+1.03,oy+1.40,p.y))*(1.-smoothstep(fx,fx+.62,p.x));
- vec3 lt=texture2D(lit,vec2((s.x-LB.x)/(LB.y-LB.x),(s.y-LB.z)/(LB.w-LB.z))).rgb;lt=mix(lt*lt*1.6,vec3(.80),low);float g=dot(lt,vec3(.3333));
+ vec3 lt=texture2D(lit,vec2((s.x-LB.x)/(LB.y-LB.x),(s.y-LB.z)/(LB.w-LB.z))).rgb;// 빛 그림은 하나라서 낮 빛은 절반까지, 밤 빛은 절반부터
+ float dW=(1.-night)*step(night,.5),nW=smoothstep(.5,1.,night);lt=mix(lt*lt*1.6,vec3(mix(.80,.20,nW)),low);float g=dot(lt,vec3(.3333));
  // 빛의 세기와 색: 낮과 밤
- vec3 wA=mix(vec3(.752,.730,.694),vec3(.040,.041,.046),night),wB=vec3(.643,.615,.556)*(1.-night)*lt/max(g,.01),wC=vec3(.50,.385,.275)*night;
+ vec3 wA=mix(vec3(.752,.730,.694),NA,night),wB=(vec3(.643,.615,.556)*dW+NM*nW)*lt/max(g,.01),wC=NC*night*mix(1.,g*1.15,pool*nW);
  // 톤암 자리와 그림자
  float cs=cos(th),sn=sin(th);vec2 q=s-C;float r=length(q)/mix(1.22,1.,rec);
  float on=step(r,RV)*rec,ht=mix(.098,.057,step(length(q),RV+.006))+lift*.055;
@@ -93,14 +94,39 @@ void main(){
  col=col/(1.+max(col-.86,0.)*.9);col=pow(clamp(col,0.,1.),vec3(1./2.2));col+=(h2(gl_FragCoord.xy*.37)-.5)*mix(.014,.012,night);gl_FragColor=vec4(col,1.);}`;
 
   /* 낮에 드는 빛. 자주 안 바뀌니까 작은 그림으로 한 번만 그려 두고 씀 (0 나뭇잎, 1 한 줄기, 2 유리) */
-  const LS = `precision highp float;varying vec2 p;uniform float sun,mode;
+  const LS = `precision highp float;varying vec2 p;uniform float sun,mode,tm;
 float leaf(vec2 q,float L,float w,float e){q.y=abs(q.y);float x=clamp(q.x/L,0.,1.);float h=w*pow(max(sin(3.1416*pow(x,.82)),.0001),.9)*(1.-.18*x);float d=max(q.y-h,max(-q.x,q.x-L));return smoothstep(e,-e,d);}
 float branch(vec2 q,vec2 o,float a,float len,float k,float e,float sd){q-=o;float c=cos(a),s=sin(a);q=vec2(q.x*c+q.y*s,-q.x*s+q.y*c);q.y-=k*q.x*q.x;float v=smoothstep(.0035+e*.8,.0035-e*.8,abs(q.y))*smoothstep(-e,e,q.x)*smoothstep(len+e,len-e,q.x)*.8;
  for(int i=0;i<13;i++){float t=(float(i)+.6)/13.;float r=fract(sin((float(i)+sd)*91.7)*4371.3);float sg=mod(float(i),2.)<.5?1.:-1.;vec2 b=q-vec2(t*len,0.);float an=sg*(.62+.34*r-.30*t);float ca=cos(an),sa=sin(an);b=vec2(b.x*ca+b.y*sa,-b.x*sa+b.y*ca);v=max(v,leaf(b,(.135+.05*r)*(1.-.45*t*t),.021+.007*r,e*(.8+.7*r)));}
  vec2 b=q-vec2(len*.98,0.);return max(v,leaf(b,.10,.017,e));}
 vec3 spec(float t){vec3 c=vec3(exp(-pow((t-.20)/.17,2.)),exp(-pow((t-.48)/.17,2.)),exp(-pow((t-.76)/.18,2.)));c.r+=.45*exp(-pow((t-.97)/.09,2.));return c;}
+float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
+vec2 hh(vec2 q){return vec2(h(q),h(q+37.7));}
+float vn(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float fb(vec2 q){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*vn(q);q=mat2(1.6,1.2,-1.2,1.6)*q+3.1;a*=.5;}return v;}
+// 밤: 3 달빛, 4 촛불, 5 별빛, 6 비, 7 눈
+vec3 moon(vec2 q){float d=length((q-vec2(.16,.20))*vec2(.95,.70));float c=fb(q*1.15+vec2(tm*.020,-tm*.007)+fb(q*1.6-tm*.012)*.8);float v=.07+1.40*exp(-d*d*2.3)+.16*exp(-d*1.6);v*=mix(.62,1.14,smoothstep(.28,.62,c));return vec3(v)*mix(vec3(1.04,1.01,.96),vec3(.80,.94,1.20),smoothstep(.05,.8,d));}
+vec3 candle(vec2 q){vec2 o=vec2(1.02,.06)+vec2(sin(tm*2.3)*.006,sin(tm*3.1+1.)*.005);vec2 e=q-o;float a=atan(e.y,e.x);float d=length(e)*(1.+.025*sin(a*3.+tm*1.9)+.018*sin(a*7.-tm*2.7));return vec3(.05+1.75*exp(-d*d*1.55)+.42*exp(-d*2.4));}
+vec3 stars(vec2 q){vec2 c=vec2(.446,.640),e=q-c;float r=length(e),a=atan(e.y,e.x),t=tm*.018;vec3 v=vec3(0.);
+ float sw=a*2.+log(r+.05)*3.4+t*2.;float neb=fb(vec2(cos(sw),sin(sw))*1.25+vec2(r*3.1,-t*1.3));float arm=smoothstep(.34,.74,neb)*exp(-r*r*.9);v+=mix(vec3(.10,.17,.60),vec3(.50,.20,.60),smoothstep(.18,.85,r+neb*.3))*arm*.85+vec3(.05,.07,.20)*(.35+.65*neb);
+ float cs=cos(t),sn=sin(t);vec2 k=vec2(e.x*cs-e.y*sn,e.x*sn+e.y*cs);
+ for(int L=0;L<3;L++){float S=L==0?7.:L==1?13.:24.;vec2 g=k*S+float(L)*19.3,i=floor(g),f=fract(g);vec2 o=.2+.6*hh(i);float m=h(i+7.);if(m>(L==0?.52:L==1?.42:.45)){vec2 d=(f-o)/S;float R=L==0?.0058:L==1?.0034:.0021;R*=.7+.6*h(i+3.);float w=.78+.22*sin(tm*(.6+1.6*h(i+5.))+m*40.);float s=exp(-dot(d,d)/(R*R));if(L==0){vec2 b=abs(d);s+=.55*(exp(-b.x/.011-b.y*b.y/(.0009*.0009*2.2))+exp(-b.y/.011-b.x*b.x/(.0009*.0009*2.2)));}
+  float hu=h(i+11.);vec3 co=hu<.45?vec3(1.,.93,.80):hu<.78?vec3(.78,.88,1.):vec3(1.,.76,.84);v+=co*s*w*(L==0?1.6:L==1?1.25:.8);}}
+ return v;}
+vec3 rain(vec2 q){vec2 u=vec2(q.x*.97+q.y*.16,q.y*.99-q.x*.12);float d=length((q-vec2(.16,.22))*vec2(.92,.68)),d2=length((q-vec2(.98,.78))*vec2(.9,.8));vec3 v=vec3(.24,.46,.74)*(.20+.62*exp(-d*d*1.7)+.34*exp(-d2*d2*2.2));
+ // 창밖에 번진 거리 불빛
+ for(int i=0;i<12;i++){float k=float(i),an=k*2.4+.5;vec2 o=vec2(.446,.640)+vec2(cos(an),sin(an))*vec2(.60,.66)*(.92+.20*h(vec2(k,8.)));float R=.045+.060*h(vec2(k,2.)),D=length(q-o);float m=smoothstep(R,R*.72,D)*(.62+.38*smoothstep(R*.3,R*.9,D))+.35*exp(-D*D/(R*R*4.));vec3 c=mod(k,3.)<.5?vec3(1.25,.66,.26):mod(k,3.)<1.5?vec3(1.05,.40,.36):vec3(.30,.72,.86);v+=c*m*(.34+.26*h(vec2(k,5.)))*(.94+.06*sin(tm*.5+k*2.));}
+ float s=0.,b=0.;
+ for(int L=0;L<2;L++){float S=L==0?11.:21.;vec2 g=u*vec2(S,S*.66)+float(L)*7.7,i=floor(g),f=fract(g);vec2 o=.2+.6*hh(i);vec2 e=(f-o)/vec2(S,S*.66);float R=(L==0?.0088:.0048)*(.5+.8*h(i+2.))*step(.42,h(i+6.));float D=length(e*vec2(1.,.84)+vec2(0.,.0012))/max(R,.0005);b+=exp(-D*D*1.9)*.62;s+=exp(-pow(D-1.35,2.)*5.)*.16;}
+ for(int L=0;L<3;L++){float S=L==0?4.:L==1?7.:11.;float i=floor(u.x*S+float(L)*3.3),sp=(.09+.15*h(vec2(i,3.+float(L))))*(1.+.25*float(L));float x0=(i+.2+.6*h(vec2(i,9.)))/S-float(L)*3.3/S;float y=mod(tm*sp+h(vec2(i,1.))*2.8,2.8)-.6;float wob=.010*sin(u.y*13.+i*5.)+.0035*sin(u.y*47.+i);float X=u.x-x0-wob,Y=u.y-y,z=1.-.22*float(L);
+  float D=length(vec2(X,Y*(Y>0.?1.:.50)))/(.0105*z);b+=exp(-D*D*2.)*1.05;s+=exp(-pow(D-1.4,2.)*4.)*.20;float tr=step(Y,0.)*smoothstep(-.95,-.04,Y);b+=exp(-X*X/(.0027*.0027*z))*tr*.55;s+=(exp(-pow((X-.0070)/.0030,2.))+exp(-pow((X+.0070)/.0030,2.)))*tr*.20;}
+ return v*(1.-min(s,.7))*(1.+b*1.25)+vec3(.62,.80,1.)*b*.16;}
+vec3 snow(vec2 q){float d=length((q-vec2(.14,.18))*vec2(.92,.68));vec3 v=vec3(1.02,.99,.96)*(.86*exp(-d*d*2.2))+vec3(.55,.80,1.20)*.13;float b=0.;
+ for(int L=0;L<5;L++){float l=float(L),S=3.4+l*2.5;vec2 u=q+vec2(tm*(.010+.005*l)+.022*sin(tm*.42+l*2.+q.y*2.6),-tm*(.034+.013*l));vec2 g=u*S+l*11.3,i=floor(g),f=fract(g);vec2 o=.25+.5*hh(i);float R=(.0210-.0036*l)*(.55+.75*h(i+4.));float D=length((f-o)/S)/R;b+=smoothstep(1.25,.45,D)*(.16+.13*l)*step(.38,h(i+8.));}
+ return v+vec3(.94,.98,1.08)*b*(.22+1.25*exp(-d*d*1.2));}
 void main(){vec2 q=p;vec3 g;
- if(mode<.5){q-=vec2(sun*.05,sun*.03);float v=0.;
+ if(mode>2.5){g=mode<3.5?moon(q):mode<4.5?candle(q):mode<5.5?stars(q):mode<6.5?rain(q):snow(q);}
+ else if(mode<.5){q-=vec2(sun*.05,sun*.03);float v=0.;
   v=max(v,branch(q,vec2(1.12,-.16),2.62,.98,.20,.010,1.)*.92);
   v=max(v,branch(q,vec2(.52,-.24),1.98,.80,-.26,.016,17.)*.78);
   v=max(v,branch(q,vec2(1.30,.34),2.86,.78,.30,.022,31.)*.62);
@@ -117,6 +143,17 @@ void main(){vec2 q=p;vec3 g;
 
   let cv, gl, pr, lp, LU = {}, fb, U = {}, tex = {}, imgs, ok = false, raf = 0, last = 0, full = true, W = 1, H = 1, X0 = 0, X1 = 1, FX = 99, mode = 0, litFor = '';
   let covers = [null, null], front = 0, bandPx = new Uint8Array(512 * 4);
+  /* 밤 분위기: 은은한 빛(NA), 램프 자리 빛(NC), 왼쪽 위에서 드는 빛(NM), 촛불처럼 램프 빛을 모을지(pool), 움직임 */
+  const NIGHTS = [
+    { m: 0, A: [.040, .041, .046], C: [.50, .385, .275], M: [0, 0, 0], pool: 0 },
+    { m: 3, A: [.016, .020, .032], C: [.040, .029, .020], M: [.205, .262, .385], pool: 0, fps: 8 },
+    { m: 4, A: [.022, .017, .014], C: [.86, .455, .185], M: [0, 0, 0], pool: 1, fps: 20 },
+    { m: 5, A: [.017, .018, .036], C: [.050, .036, .030], M: [.40, .42, .56], pool: 0, fps: 12 },
+    { m: 6, A: [.014, .019, .029], C: [.060, .042, .028], M: [.300, .300, .320], pool: 0, fps: 24 },
+    { m: 7, A: [.018, .022, .032], C: [.050, .036, .026], M: [.205, .232, .285], pool: 0, fps: 24 },
+  ];
+  let nm = 0, N0 = NIGHTS[0], clock = 0, drew = 0;
+  const mixN = { A: [...N0.A], C: [...N0.C], M: [...N0.M], pool: 0 };
   const s = { oy: .06, ky: 1.6, night: 0, rot: 0, spin: 0, th: REST, lift: 0, rec: 0, look: 0, mixc: 0, lamp: 0, sun: 0, press: [0, 0, 0] };
   const to = { night: 0, spin: 0, th: REST, lift: 0, rec: 0, look: 0, lamp: 0, sun: 0, press: [0, 0, 0] };
   let FLOOR = [[225, 222, 215], [28, 25, 22]].map(c => c.map(v => Math.pow(v / 255, 2.2)));
@@ -137,7 +174,7 @@ void main(){vec2 q=p;vec3 g;
       gl.bindAttribLocation(pg, 0, 'a'); gl.linkProgram(pg); return pg;
     };
     const at = (pg, ns) => Object.fromEntries(ns.map(n => [n, gl.getUniformLocation(pg, n)]));
-    lp = make(LS); LU = at(lp, ['S', 'sun', 'mode']); pr = make(FS); U = at(pr, ['S', 'LB', 'fx', 'lit', 'oy', 'ky', 'night', 'rot', 'th', 'lift', 'rec', 'look', 'mixc', 'lamp', 'press', 'floorc', 'da', 'db', 'dc', 'arm', 'shape', 'c0', 'c1', 'band']);
+    lp = make(LS); LU = at(lp, ['S', 'sun', 'mode', 'tm']); pr = make(FS); U = at(pr, ['S', 'LB', 'fx', 'lit', 'oy', 'ky', 'night', 'rot', 'th', 'lift', 'rec', 'look', 'mixc', 'lamp', 'press', 'floorc', 'NA', 'NC', 'NM', 'pool', 'da', 'db', 'dc', 'arm', 'shape', 'c0', 'c1', 'band']);
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     tex = {}; for (const k in imgs) tex[k] = texture(imgs[k]);
@@ -145,12 +182,13 @@ void main(){vec2 q=p;vec3 g;
   }
   const LY = [-.12, 1.5];
   function light() {
-    const w = Math.min(1100, Math.round(460 * (X1 - X0))), h = 740, key = [mode, Math.round(s.sun * 160), w, X0.toFixed(3)].join(); if (key === litFor) return; litFor = key;
+    const lm = s.night > .5 && N0.m ? N0.m : mode, fine = lm === 5 || lm === 6 ? (X1 - X0 > 1.3 ? 1.3 : 2) : 1, w = Math.min(1100 * fine, Math.round(460 * fine * (X1 - X0))), h = Math.round(740 * fine), key = [lm, lm > 2 ? clock.toFixed(2) : Math.round(s.sun * 160), w, X0.toFixed(3)].join(); if (key === litFor) return; litFor = key;
     gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, tex.lit); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex.lit, 0);
-    gl.useProgram(lp); gl.disable(gl.SCISSOR_TEST); gl.viewport(0, 0, w, h); gl.uniform4f(LU.S, X0, X1, LY[1], LY[0]); gl.uniform1f(LU.sun, s.sun); gl.uniform1f(LU.mode, mode);
+    gl.useProgram(lp); gl.disable(gl.SCISSOR_TEST); gl.viewport(0, 0, w, h); gl.uniform4f(LU.S, X0, X1, LY[1], LY[0]); gl.uniform1f(LU.sun, s.sun); gl.uniform1f(LU.mode, lm); gl.uniform1f(LU.tm, clock);
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
+  const flicker = t => .93 + .055 * Math.sin(t * 5.1) * Math.sin(t * 1.7 + 1) + .035 * Math.sin(t * 11.3 + 2) * Math.sin(t * 2.9) - .10 * Math.pow(Math.max(0, Math.sin(t * .83 + .6)), 24);
   function draw() {
     if (!ok || gl.isContextLost()) return;
     light(); gl.useProgram(pr); gl.viewport(0, 0, cv.width, cv.height);
@@ -159,7 +197,7 @@ void main(){vec2 q=p;vec3 g;
     ['da', 'db', 'dc', 'arm', 'shape', 'c0', 'c1', 'band', 'lit'].forEach((k, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[k]); gl.uniform1i(U[k], i); });
     gl.uniform4f(U.S, X0, X1, 0, H / W); gl.uniform4f(U.LB, X0, X1, LY[0], LY[1]); gl.uniform1f(U.fx, FX);
     for (const k of ['oy', 'ky', 'night', 'rot', 'th', 'lift', 'rec', 'look', 'mixc', 'lamp']) gl.uniform1f(U[k], s[k]);
-    gl.uniform3fv(U.press, s.press); gl.uniform3fv(U.floorc, FLOOR[0].map((v, i) => v + (FLOOR[1][i] - v) * s.night));
+    gl.uniform3fv(U.press, s.press); const fl = N0.m === 4 ? flicker(clock) : 1; gl.uniform3fv(U.NA, mixN.A); gl.uniform3fv(U.NC, mixN.C.map(v => v * fl)); gl.uniform3fv(U.NM, mixN.M); gl.uniform1f(U.pool, mixN.pool); gl.uniform3fv(U.floorc, FLOOR[0].map((v, i) => v + (FLOOR[1][i] - v) * s.night));
     gl.drawArrays(gl.TRIANGLES, 0, 3); full = false;
   }
   function tick(t) {
@@ -167,6 +205,8 @@ void main(){vec2 q=p;vec3 g;
     last = t; let mv = false;
     const go = (a, b, k, e = .0008) => { const d = b - a; if (Math.abs(d) < e) return b; mv = true; full = true; return a + d * (1 - Math.exp(-dt * k)); };
     for (const [k, v] of [['night', 4], ['rec', 3.6], ['look', 5], ['lamp', 7], ['sun', .6]]) s[k] = go(s[k], to[k], v);
+    for (const k of ['A', 'C', 'M']) mixN[k] = mixN[k].map((v, i) => go(v, N0[k][i], 3.2, .0004)); mixN.pool = go(mixN.pool, N0.pool, 3.2, .002);
+    if (s.night > .5 && N0.fps && s.spin && !still.matches) { clock += dt; if (t - drew > 1000 / N0.fps) { drew = t; full = true; } } // 노래가 나올 때만 천천히 움직임
     s.mixc = go(s.mixc, front, 4.5); s.press = s.press.map((v, i) => go(v, to.press[i], 26, .01));
     if (Math.abs(s.spin - to.spin) > .01) mv = true; s.spin += (to.spin - s.spin) * (1 - Math.exp(-dt * (to.spin ? 2.2 : 1.7))); if (Math.abs(s.spin) < .012 && !to.spin) s.spin = 0;
     if (!still.matches) s.rot = (s.rot + s.spin * dt * 3.4907) % (Math.PI * 2); // 33과 1/3 회전
@@ -204,15 +244,20 @@ void main(){vec2 q=p;vec3 g;
       kick();
     },
     /* 테마 바닥색(낮, 밤)과 낮에 드는 빛 */
-    dress({ floors, rays }) { if (floors) FLOOR = floors.map(c => c.map(v => Math.pow(v / 255, 2.2))); if (rays !== undefined) { mode = rays; litFor = ''; } kick(); },
+    dress({ floors, rays, nights }) { if (nights !== undefined && nights !== nm) { nm = nights; N0 = NIGHTS[nm] || NIGHTS[0]; mixN.M = [0, 0, 0]; litFor = ''; } if (floors) FLOOR = floors.map(c => c.map(v => Math.pow(v / 255, 2.2))); if (rays !== undefined) { mode = rays; litFor = ''; } kick(); },
     /* 빛 고르는 화면의 작은 견본: 진짜 빛을 작게 그려서 돌려줌 */
-    sample(m) {
-      const N = 200, c = document.createElement('canvas'); c.width = c.height = N; if (!ok) return c;
+    sample(m, dark) {
+      const nt = dark ? NIGHTS[m] : null; if (nt) m = nt.m || 4; const N = 200, c = document.createElement('canvas'); c.width = c.height = N; if (!ok) return c;
       const t = texture(blank()), px = new Uint8Array(N * N * 4); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.useProgram(lp); gl.disable(gl.SCISSOR_TEST); gl.viewport(0, 0, N, N);
-      const [x, y, w] = m === 0 ? [.02, -.10, .62] : m === 1 ? [-.02, .02, .86] : [.02, .02, .84]; gl.uniform4f(LU.S, x, x + w, y + w, y); gl.uniform1f(LU.sun, 0); gl.uniform1f(LU.mode, m); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const [x, y, w] = nt ? [.0, -.06, 1.0] : m === 0 ? [.02, -.10, .62] : m === 1 ? [-.02, .02, .86] : [.02, .02, .84]; gl.uniform4f(LU.S, x, x + w, y + w, y); gl.uniform1f(LU.sun, 0); gl.uniform1f(LU.mode, m); gl.uniform1f(LU.tm, 6); gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.readPixels(0, 0, N, N, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteTexture(t); litFor = ''; kick();
-      const X = c.getContext('2d'), D = X.createImageData(N, N), K = [.80, .775, .715]; for (let i = 0; i < px.length; i += 4) { for (let j = 0; j < 3; j++) { const v = px[i + j] / 255, l = K[j] * (.42 + .72 * v * v * 1.6); D.data[i + j] = 255 * Math.pow(Math.min(1, l / (1 + Math.max(0, l - .86) * .9)), 1 / 2.2); } D.data[i + 3] = 255; }
+      const X = c.getContext('2d'), D = X.createImageData(N, N), K = [.80, .775, .715]; for (let i = 0; i < px.length; i += 4) {
+        if (nt) { // 밤 견본: 램프는 오른쪽 위에서 퍼지는 빛으로
+          const X1 = (i / 4 % N) / N, Y1 = (i / 4 / N | 0) / N, z = 1.6 * Math.exp(-((1.05 - X1) ** 2 + (Y1 + .1) ** 2) * 1.5) * .62 + .10; let gv = 0; for (let j = 0; j < 3; j++) gv += (px[i + j] / 255) ** 2 * 1.6 / 3;
+          for (let j = 0; j < 3; j++) { const l = nt.A[j] * .9 + nt.M[j] * (px[i + j] / 255) ** 2 * 1.6 * .8 + nt.C[j] * z * (nt.pool ? gv * .95 : 1); D.data[i + j] = 255 * Math.pow(Math.min(1, l), 1 / 2.2); } D.data[i + 3] = 255; continue;
+        }
+        for (let j = 0; j < 3; j++) { const v = px[i + j] / 255, l = K[j] * (.42 + .72 * v * v * 1.6); D.data[i + j] = 255 * Math.pow(Math.min(1, l / (1 + Math.max(0, l - .86) * .9)), 1 / 2.2); } D.data[i + 3] = 255; }
       X.putImageData(D, 0, 0); return c;
     },
     cover(img) {

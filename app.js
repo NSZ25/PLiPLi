@@ -256,7 +256,7 @@ const patternOf = t => { const s = seedOf(t.album || t.artist || t.title); if (!
 const artOf = t => covers.get(t.id)?.src || patternOf(t).src;
 
 /* ───────── 상태 ───────── */
-const S = { tracks: new Map(), lists: [], view: 'all', from: 'all', cur: null, shuffle: false, repeat: 'all', mix: [], ordering: false, look: 0, light: 'auto', theme: 'base', rays: 'glass', font: 'base' };
+const S = { tracks: new Map(), lists: [], view: 'all', from: 'all', cur: null, shuffle: false, repeat: 'all', mix: [], ordering: false, look: 0, light: 'auto', theme: 'base', rays: 'glass', dusk: 'lamp', font: 'base' };
 const covers = new Map();
 const au = new Audio();
 au.preload = 'auto';
@@ -266,7 +266,7 @@ try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } ca
 const allIds = () => [...S.tracks.values()].sort((a, b) => b.added - a.added || a.seq - b.seq).map(t => t.id);
 const idsOf = l => l === 'all' ? allIds() : (S.lists.find(x => x.id === l)?.ids || []).filter(i => S.tracks.has(i));
 const nameOf = l => l === 'all' ? '모든 노래' : S.lists.find(x => x.id === l)?.name || '플리';
-const saveState = () => DB.put('kv', { view: S.view, from: S.from, cur: S.cur, t: au.currentTime || 0, shuffle: S.shuffle, repeat: S.repeat, look: S.look, light: S.light, theme: S.theme, rays: S.rays, font: S.font }, 'state').catch(() => {});
+const saveState = () => DB.put('kv', { view: S.view, from: S.from, cur: S.cur, t: au.currentTime || 0, shuffle: S.shuffle, repeat: S.repeat, look: S.look, light: S.light, theme: S.theme, rays: S.rays, dusk: S.dusk, font: S.font }, 'state').catch(() => {});
 const saveList = l => DB.put('lists', { ...l }).catch(() => toast('플리를 저장하지 못했어. 저장 공간을 확인해 줘.'));
 
 let toastT;
@@ -692,7 +692,7 @@ new ResizeObserver(layout).observe($('#hero')); addEventListener('resize', layou
     if (st) {
       const okList = l => l === 'all' || S.lists.some(x => x.id === l);
       S.view = okList(st.view) ? st.view : 'all'; S.from = okList(st.from) ? st.from : 'all';
-      S.shuffle = !!st.shuffle; S.repeat = st.repeat || 'all'; S.look = st.look ? 1 : 0; S.light = st.light || 'auto'; S.theme = st.theme || 'base'; S.rays = st.rays || 'glass'; S.font = st.font || 'base';
+      S.shuffle = !!st.shuffle; S.repeat = st.repeat || 'all'; S.look = st.look ? 1 : 0; S.light = st.light || 'auto'; S.theme = st.theme || 'base'; S.rays = st.rays || 'glass'; S.dusk = st.dusk || 'lamp'; S.font = st.font || 'base';
       if (S.shuffle) remix(st.cur);
       drawModes(); drawRows();
       if (S.tracks.has(st.cur)) playTrack(st.cur, st.t, false);

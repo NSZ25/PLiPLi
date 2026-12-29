@@ -331,10 +331,29 @@ textarea.hand::placeholder{color:#8a6d58;opacity:.7}
 .zoomer input::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:var(--ink)}
 .trio button{flex:1;min-height:40px;border-radius:20px}
 .trio [aria-pressed=true]{background:var(--ink);color:var(--sheet)}
-.pick{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center}
-.pick canvas{display:block;width:44px;height:auto}
-.pick i{width:36px;height:36px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
-.pick[aria-pressed=true]{box-shadow:inset 0 0 0 1.8px var(--ink)}
+.line:has(.pick){gap:9px;justify-content:space-between}
+.pick{flex:none;width:41px;height:44px;border-radius:50%;display:grid;place-items:center}
+.pick canvas{display:block;width:40px;height:auto}
+.pick i{width:32px;height:32px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.pick[aria-pressed=true]{height:41px;box-shadow:0 0 0 1.8px var(--ink)}
+/* 색 직접 고르기 */
+.free{position:relative}
+.free::before{content:"";position:absolute;inset:5px 4px;border-radius:50%;background:conic-gradient(from 20deg,#d5475c,#e0893c,#e6c74a,#6fae62,#3f9f9b,#4478c4,#7a5bc0,#c565a8,#d5475c);-webkit-mask:radial-gradient(circle,#000 0 60%,#0000 72%)}
+.free.mine::before{inset:-1px;aspect-ratio:1;-webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - 3px),#000 calc(100% - 2.5px));mask:radial-gradient(farthest-side,#0000 calc(100% - 3px),#000 calc(100% - 2.5px))}
+.free[aria-pressed=true]{height:41px;box-shadow:none}
+.free.mine canvas,.free.mine i{position:relative;width:32px}.free.mine i{height:32px}
+.mixer{padding:4px 0 18px}
+/* 색을 고르는 동안 봉투가 위에 붙어 있음 */
+.mixing .preview{position:sticky;top:-26px;z-index:4;width:auto;margin:6px -24px 0;padding:14px 25% 14px;background:var(--sheet);box-shadow:0 1px 0 var(--line)}
+.mixing .line{scroll-margin-top:min(44vw,212px)}
+.field{position:relative;height:132px;border-radius:16px;touch-action:none;cursor:crosshair;box-shadow:inset 0 0 0 1px rgba(0,0,0,.07);background:linear-gradient(#fff,rgba(255,255,255,0) 50%,rgba(0,0,0,0) 50%,#000),linear-gradient(90deg,hsl(0 var(--s) 50%),hsl(30 var(--s) 50%),hsl(60 var(--s) 50%),hsl(90 var(--s) 50%),hsl(120 var(--s) 50%),hsl(150 var(--s) 50%),hsl(180 var(--s) 50%),hsl(210 var(--s) 50%),hsl(240 var(--s) 50%),hsl(270 var(--s) 50%),hsl(300 var(--s) 50%),hsl(330 var(--s) 50%),hsl(360 var(--s) 50%))}
+.field i{position:absolute;width:30px;height:30px;margin:-15px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.4),inset 0 0 0 1px rgba(0,0,0,.12);pointer-events:none}
+.mixer label{display:flex;align-items:center;gap:14px;margin:12px 0 0;color:var(--soft);font-size:14px}
+.mixer input{flex:1;min-width:0;height:36px;margin:0;padding:0;border:0;background:none;-webkit-appearance:none;appearance:none}
+.mixer input::-webkit-slider-runnable-track{height:12px;border-radius:6px;background:linear-gradient(90deg,var(--a),var(--b))}
+.mixer input::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-7px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35),inset 0 0 0 1px rgba(0,0,0,.08)}
+.mixer input::-moz-range-track{height:12px;border-radius:6px;background:linear-gradient(90deg,var(--a),var(--b))}
+.mixer input::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 
 /* 꾸미기 */
 h3{font-weight:600;font-size:15px;margin:24px 0 10px}
@@ -348,7 +367,7 @@ h3{font-weight:600;font-size:15px;margin:24px 0 10px}
 .mini-deck i{position:absolute;left:9%;top:17%;width:68%;height:68%;border-radius:50%;background:radial-gradient(circle,#edebe5 0 3%,#d8400f 4% 34%,#141312 35% 66%,#23211d 67% 96%,#8d8a83 97%)}
 .mini-deck u{position:absolute;right:13%;top:12%;width:3px;height:58%;border-radius:2px;background:#8f8b83;transform:rotate(9deg);transform-origin:50% 0}
 .ray img{display:block;width:100%;height:100%}
-.night .ray span{filter:brightness(.82)}
+.night .rays:not(.dusks) .ray span{filter:brightness(.82)}
 .seg.bare3{grid-template-columns:repeat(3,1fr);margin:0;padding:0;border:0;gap:6px}
 .faces{border-top:1px solid var(--line)}
 .face{display:grid;grid-template-columns:auto 1fr 16px;align-items:center;gap:14px;width:100%;min-height:54px;text-align:left;border-bottom:1px solid var(--line)}
