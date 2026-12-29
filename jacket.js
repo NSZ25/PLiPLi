@@ -24,36 +24,43 @@ function discPic(t) {
   return l && jackets.has(l.id) ? jackets.get(l.id).src : artOf(t);
 }
 function labelPic(l) {
-  const key = [l.label, l.name, l.eve].join('|'); if (labelUrl.has(key)) return labelUrl.get(key);
+  const key = [l.label, l.name, l.eve, fontNow().id].join('|'); if (labelUrl.has(key)) return labelUrl.get(key);
   const N = 640, c = el('canvas', { width: N, height: N }), x = c.getContext('2d'), ink = lum(l.label) > .55 ? '#1b1a18' : '#f3ead8';
   x.fillStyle = l.label; x.fillRect(0, 0, N, N); x.strokeStyle = x.fillStyle = ink; x.globalAlpha = .85;
   x.lineWidth = 4; for (const r of [296, 92]) { x.beginPath(); x.arc(N / 2, N / 2, r, 0, 7); x.stroke(); }
   x.textAlign = 'center'; x.textBaseline = 'middle';
-  let px = 62; const f = () => { x.font = `700 ${px}px ${FONT}`; }; f(); while (px > 26 && x.measureText(l.name).width > 430) { px -= 2; f(); }
-  x.fillText(l.name, N / 2, 172, 430); x.font = `700 58px ${FONT}`; x.fillText(String(l.eve || new Date(l.made).getFullYear()), N / 2, 476);
+  let px = 62; const f = () => { x.font = `700 ${px}px ${fontNow().fam},sans-serif`; }; f(); while (px > 26 && x.measureText(l.name).width > 430) { px -= 2; f(); }
+  x.fillText(l.name, N / 2, 172, 430); x.font = `700 58px ${fontNow().fam},sans-serif`; x.fillText(String(l.eve || new Date(l.made).getFullYear()), N / 2, 476);
   const src = c.toDataURL('image/jpeg', .9); labelUrl.set(key, src); return src;
 }
-const FONT = 'Av,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif';
 
-/* ───────── 플리 하나를 꺼내 보는 창 ───────── */
-const topbar = (title, back) => el('div', { class: 'bar' }, back ? el('button', { class: 'round back', 'aria-label': '뒤로', onclick: back }, icon('down')) : null, el('h2', {}, title));
-const sleeve = (src, cls = '') => el('span', { class: 'jacket ' + cls }, el('img', { alt: '', src }));
+/* ───────── 플리 하나를 꺼내 보는 창. 이름과 설명은 그 자리에서 바로 고침 ───────── */
+const topbar = (title, back, more) => el('div', { class: 'bar' }, back ? el('button', { class: 'round back', 'aria-label': '뒤로', onclick: back }, icon('down')) : null, el('h2', {}, title), more ? el('button', { class: 'round more', 'aria-label': '더 보기', onclick: more }, icon('more')) : null);
+const sleeve = (src, cls = '', ...kids) => el('span', { class: 'jacket ' + cls }, el('img', { alt: '', src }), ...kids);
+const yearTab = y => el('span', { class: 'year' }, String(y));
 
+/* 줄 노트처럼 바로 쓰는 칸. 쓰는 대로 저장됨 */
+function noteBox(l, rows, label) {
+  let tm; const fit = () => { d.style.height = 'auto'; d.style.height = Math.max(rows * 34, d.scrollHeight) + 'px'; };
+  const d = el('textarea', { class: 'lines', value: l.desc || '', maxLength: 600, rows, placeholder: '한마디 적어 두기', 'aria-label': label, oninput: () => { l.desc = d.value.replace(/\s+$/, ''); fit(); clearTimeout(tm); tm = setTimeout(() => saveList(l), 400); }, onblur: () => refreshList(l) });
+  requestAnimationFrame(fit); return d;
+}
 function jacketSheet(l, back = listSheet) {
   const ids = idsOf(l.id), dur = ids.reduce((a, i) => a + (S.tracks.get(i).dur || 0), 0), again = () => jacketSheet(l, back);
-  openSheet(topbar(l.name, back),
-    el('button', { class: 'big', 'aria-label': '재킷 꾸미기', onclick: () => dressSheet(l, again) }, sleeve(jacketSrc(l.id)), l.eve ? el('span', { class: 'year' }, String(l.eve)) : null),
-    el('p', { class: 'meta' }, ids.length ? `${ids.length}곡, ${longTime(dur)}` : '아직 담은 곡이 없어'),
-    l.desc ? el('p', { class: 'desc' }, l.desc) : null,
-    buttons(el('button', { class: 'ink', onclick: () => {
+  const name = el('input', { class: 'bigname', type: 'text', value: l.name, maxLength: 60, autocomplete: 'off', enterKeyHint: 'done', 'aria-label': '플리 이름', onkeydown: e => { if (e.key === 'Enter') name.blur(); }, onblur: () => { const v = name.value.trim(); if (!v) { name.value = l.name; return; } if (v !== l.name) { l.name = v; saveList(l); refreshList(l); } } });
+  const act = (ic, text, fn) => el('button', { class: 'act', onclick: fn }, el('span', {}, icon(ic)), text);
+  openSheet(topbar('', back, () => listMore(l, again)),
+    el('button', { class: 'big' + (l.eve ? ' filedup' : ''), 'aria-label': '재킷 꾸미기', onclick: () => dressSheet(l, again) }, sleeve(jacketSrc(l.id), '', l.eve ? yearTab(l.eve) : null)),
+    name, el('p', { class: 'meta' }, ids.length ? `${ids.length}곡, ${longTime(dur)}` : '아직 담은 곡이 없어'), noteBox(l, 1, '플리 설명'),
+    el('div', { class: 'acts' }, el('button', { class: 'ink', onclick: () => {
       closeSheet(); show(l.id); if (!ids.length) return toast('이 플리에 노래를 먼저 담아 줘.');
       S.from = l.id; if (S.shuffle) remix(); drawBands(); playTrack(queue()[0]); scrollTo({ top: 0, behavior: 'smooth' });
-    } }, '이 판 듣기'), el('button', { class: 'ghost', onclick: () => dressSheet(l, again) }, '재킷 꾸미기')),
-    el('div', { class: 'opts' },
-      opt(l.desc ? '이름, 설명 고치기' : '이름 고치기, 설명 쓰기', () => wordsSheet(l, again)),
-      l.eve ? opt('EVE 연도 바꾸기', () => slotSheet(l, again)) : opt('EVE에 꽂기', () => slotSheet(l, again)),
-      l.eve ? opt('EVE에서 빼기', () => { delete l.eve; saveList(l); refreshList(l); toast(`「${l.name}」, 플리 칸으로 돌려놨어.`); jacketSheet(l); }) : null,
-      opt('플리 지우기', () => confirmSheet(`「${l.name}」 플리를 지울까?`, '재킷과 설명은 지워지고 되돌릴 수 없어. 노래 파일은 모든 노래에 남아 있어.', '지우기', () => dropList(l)), { cls: 'bad' })));
+    } }, icon('play'), '이 판 듣기'), act('picture', '재킷', () => dressSheet(l, again)), act('drawer', 'EVE', () => slotSheet(l, again))));
+}
+function listMore(l, back) {
+  openSheet(topbar(l.name, back), el('div', { class: 'opts' },
+    l.eve ? opt('EVE에서 빼기', () => { delete l.eve; saveList(l); refreshList(l); toast(`「${l.name}」, 플리 칸으로 돌려놨어.`); jacketSheet(l); }) : null,
+    opt('플리 지우기', () => confirmSheet(`「${l.name}」 플리를 지울까?`, '재킷과 설명은 지워지고 되돌릴 수 없어. 노래 파일은 모든 노래에 남아 있어.', '지우기', () => dropList(l)), { cls: 'bad' })));
 }
 async function dropList(l) {
   S.lists = S.lists.filter(x => x !== l); jackets.delete(l.id);
@@ -64,15 +71,6 @@ async function dropList(l) {
 /* 이름, 재킷, 라벨이 바뀌면 판에도 바로 */
 function refreshList(l) { drawRows(); const t = S.tracks.get(S.cur); if (t && S.from === l.id) { showPicture(t); mediaInfo(); } }
 
-const descBox = v => el('textarea', { value: v || '', maxLength: 600, rows: 5, placeholder: '왜 이 노래들을 골랐는지, 그때 어땠는지' });
-function wordsSheet(l, back) {
-  const a = el('input', { type: 'text', value: l.name, maxLength: 60, autocomplete: 'off' }), d = descBox(l.desc);
-  openSheet(el('form', { onsubmit: e => {
-    e.preventDefault(); if (!a.value.trim()) return a.focus();
-    l.name = a.value.trim(); l.desc = d.value.trim(); saveList(l); refreshList(l); back();
-  } }, topbar('이름과 설명', back), el('label', {}, '이름', a), el('label', {}, '설명', d), buttons(el('button', { class: 'ink' }, '저장'))));
-}
-
 /* ───────── EVE: 해마다 이브에 고른 플리를 꽂아 두는 서랍 ───────── */
 const eves = () => S.lists.filter(l => l.eve).sort((a, b) => a.eve - b.eve || a.made - b.made);
 const drawerFront = () => el('span', { class: 'front' }, el('span', { class: 'plate' }, 'EVE'), el('span', { class: 'pull' }));
@@ -81,7 +79,7 @@ function drawerButton() {
   return el('button', { class: 'drawer', 'aria-label': `EVE 서랍, ${e.length ? eves().length + '장 꽂혀 있음' : '비어 있음'}`, onclick: eveSheet },
     el('span', { class: 'well' }, ...e.map((l, i) => filed(l, i, e.length))), drawerFront());
 }
-const filed = (l, i, n) => el('span', { class: 'filed t' + (l.eve % 3), style: `--k:${n - 1 - i}` }, el('span', { class: 'year' }, String(l.eve)), el('img', { alt: '', src: jacketSrc(l.id) }));
+const filed = (l, i, n) => el('span', { class: 'filed t' + (n - 1 - i) % 3, style: `--k:${n - 1 - i}` }, yearTab(l.eve), el('img', { alt: '', src: jacketSrc(l.id) }));
 function eveSheet() {
   const e = eves();
   const well = el('div', { class: 'well open' }, ...e.map((l, i) => {
@@ -98,13 +96,24 @@ function chooseForEve() {
   openSheet(topbar('어느 플리를 꽂을까?', eveSheet), el('div', { class: 'opts' }, ...ls.map(l => opt(l.name, () => slotSheet(l, chooseForEve), { right: `${idsOf(l.id).length}곡` }))),
     buttons(el('button', { class: 'ghost', onclick: () => newList(l => { show(l.id); slotSheet(l, eveSheet); }) }, '새 플리')));
 }
+/* 연도는 라디오 돌리듯 맞추고, 재킷을 서랍에 넣음 */
 function slotSheet(l, back) {
-  const now = new Date(), y = el('input', { type: 'text', inputMode: 'numeric', maxLength: 4, autocomplete: 'off', 'aria-label': '연도', value: String(l.eve || now.getFullYear() - (now.getMonth() < 11 ? 1 : 0)) }), d = descBox(l.desc);
-  const by = n => el('button', { type: 'button', class: 'round', 'aria-label': n < 0 ? '한 해 전' : '한 해 뒤', onclick: () => { y.value = String((parseInt(y.value, 10) || now.getFullYear()) + n); } }, icon(n < 0 ? 'minus' : 'plus'));
-  openSheet(el('form', { onsubmit: e => {
-    e.preventDefault(); const v = parseInt(y.value, 10); if (!(v >= 1900 && v <= 2999)) { y.focus(); return toast('연도를 네 자리 숫자로 적어 줘.'); }
-    l.eve = v; l.desc = d.value.trim(); saveList(l); refreshList(l); eveSheet();
-  } }, topbar(l.eve ? 'EVE 연도 바꾸기' : 'EVE에 꽂기', back), el('div', { class: 'stepper' }, by(-1), y, by(1)), el('label', {}, `「${l.name}」 설명`, d), buttons(el('button', { class: 'ink' }, l.eve ? '저장' : '꽂기'))));
+  const now = new Date(), hi = now.getFullYear() + 1, lo = Math.min(1990, l.eve || 1990), STEP = 64; let y = l.eve || now.getFullYear() - (now.getMonth() < 11 ? 1 : 0);
+  const tab = yearTab(y), dial = el('div', { class: 'dial', tabIndex: 0, role: 'slider', 'aria-label': '연도', 'aria-valuemin': lo, 'aria-valuemax': hi });
+  const set = v => { y = Math.max(lo, Math.min(hi, v)); tab.textContent = y; dial.setAttribute('aria-valuenow', y); if (v > hi) dial.scrollTo({ left: (hi - lo) * STEP }); for (const n of dial.children) n.classList.toggle('on', +n.dataset.y === y); };
+  const turn = v => dial.scrollTo({ left: (v - lo) * STEP, behavior: 'smooth' });
+  for (let v = lo; v <= hi; v++) dial.append(el('span', { 'data-y': v, onclick: () => turn(v) }, String(v)));
+  for (let i = 0; i < 4; i++) dial.append(el('span', { class: 'pad' }));
+  dial.addEventListener('scroll', () => set(lo + Math.round(dial.scrollLeft / STEP)), { passive: true });
+  dial.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (d) { e.preventDefault(); turn(y + d); } });
+  let done = false; const card = el('span', { class: 'filed' }, tab, el('img', { alt: '', src: jacketSrc(l.id) }));
+  const put = () => {
+    if (done) return; done = true; l.eve = y; saveList(l); refreshList(l); box.classList.add('in');
+    setTimeout(eveSheet, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 520);
+  };
+  const box = el('button', { class: 'putin', 'aria-label': `「${l.name}」 EVE에 꽂기`, onclick: put }, el('span', { class: 'well' }, card), el('span', { class: 'front' }, el('span', { class: 'plate' }, 'EVE'), el('span', { class: 'go' }, l.eve ? '눌러서 다시 꽂기' : '눌러서 꽂기')));
+  openSheet(topbar(l.name, back), el('div', { class: 'dialbox' }, dial), noteBox(l, 2, '플리 설명'), box);
+  set(y); dial.scrollLeft = (y - lo) * STEP;
 }
 
 /* ───────── 재킷 꾸미기 ───────── */
@@ -127,8 +136,11 @@ function paintJacket(c, st, im) {
     }
   }
   if (st.words !== 'none' && st.name) {
-    const m = N * .062, y0 = st.words === 'top' ? 0 : Math.round(N * .74), a = x.getImageData(0, y0, N, Math.round(N * .26)).data; let v = 0, n = 0; for (let i = 0; i < a.length; i += 64) { v += a[i] * .299 + a[i + 1] * .587 + a[i + 2] * .114; n++; }
-    x.fillStyle = v / n > 150 ? '#1b1a18' : '#f6efe0'; x.textAlign = 'left'; let px = N * .118; const f = () => { x.font = `700 ${px}px ${FONT}`; }; f(); while (px > N * .05 && x.measureText(st.name).width > N - m * 2) { px *= .96; f(); }
+    // 사진이 복잡하거나 어두우면 글씨 뒤를 살짝 어둡게 눌러 줌
+    const m = N * .062, up = st.words === 'top', y0 = up ? 0 : Math.round(N * .74), a = x.getImageData(0, y0, N, Math.round(N * .26)).data; let v = 0, w2 = 0, n = 0; for (let i = 0; i < a.length; i += 64) { const q = a[i] * .299 + a[i + 1] * .587 + a[i + 2] * .114; v += q; w2 += q * q; n++; }
+    v /= n; const calm = v > 160 && Math.sqrt(w2 / n - v * v) < 30;
+    if (!calm) { const g = x.createLinearGradient(0, up ? 0 : N, 0, up ? N * .42 : N * .58); for (const [t, o] of [[0, .62], [.35, .46], [.7, .16], [1, 0]]) g.addColorStop(t, `rgba(20,17,14,${o})`); x.fillStyle = g; x.fillRect(0, up ? 0 : N * .58, N, N * .42); }
+    x.fillStyle = calm ? '#1b1a18' : '#f6efe0'; x.textAlign = 'left'; let px = N * .118; const f = () => { x.font = `700 ${px}px ${fontNow().fam},sans-serif`; }; f(); while (px > N * .05 && x.measureText(st.name).width > N - m * 2) { px *= .96; f(); }
     x.textBaseline = st.words === 'top' ? 'top' : 'alphabetic'; x.fillText(st.name, m - px * .04, st.words === 'top' ? m : N - m, N - m * 2);
   }
 }
@@ -138,7 +150,7 @@ async function dressSheet(l, back) {
   const st = { x: .5, y: .5, z: 1, tone: 'none', words: 'none', ...raw, name: l.name, label: l.label || null };
   let im, src = raw?.src || null, seed = raw?.seed ?? (first && covers.has(first.id) ? null : seedOf(nameOf(l.id)));
   try { im = src ? await imageFrom(src) : seed !== null ? pattern(seed) : await imageFrom(covers.get(first.id).src); } catch { im = pattern(seed = seedOf(l.name)); src = null; }
-  await Promise.all([document.fonts?.load(`700 40px Av`, 'A')]).catch(() => {});
+  await fontReady(fontNow());
   const cv = el('canvas', { width: 720, height: 720, 'aria-label': '재킷 미리 보기. 끌어서 자리 옮기기' }), disc = el('span', { class: 'jacket' }, cv);
   let due = 0; const draw = () => { if (!due) due = requestAnimationFrame(() => { due = 0; paintJacket(cv, st, im); zoom.value = Math.round(Math.log2(st.z) * 100); disc.style.setProperty('--label', st.label || '#2b2926'); }); };
   const zoom = el('input', { type: 'range', min: 0, max: 230, value: 0, 'aria-label': '사진 크기', oninput: () => { st.z = 2 ** (zoom.value / 100); draw(); } });

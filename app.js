@@ -256,7 +256,7 @@ const patternOf = t => { const s = seedOf(t.album || t.artist || t.title); if (!
 const artOf = t => covers.get(t.id)?.src || patternOf(t).src;
 
 /* ───────── 상태 ───────── */
-const S = { tracks: new Map(), lists: [], view: 'all', from: 'all', cur: null, shuffle: false, repeat: 'all', mix: [], ordering: false, look: 0, light: 'auto' };
+const S = { tracks: new Map(), lists: [], view: 'all', from: 'all', cur: null, shuffle: false, repeat: 'all', mix: [], ordering: false, look: 0, light: 'auto', theme: 'base', rays: 'glass', font: 'base' };
 const covers = new Map();
 const au = new Audio();
 au.preload = 'auto';
@@ -266,8 +266,8 @@ try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } ca
 const allIds = () => [...S.tracks.values()].sort((a, b) => b.added - a.added || a.seq - b.seq).map(t => t.id);
 const idsOf = l => l === 'all' ? allIds() : (S.lists.find(x => x.id === l)?.ids || []).filter(i => S.tracks.has(i));
 const nameOf = l => l === 'all' ? '모든 노래' : S.lists.find(x => x.id === l)?.name || '플리';
-const saveState = () => DB.put('kv', { view: S.view, from: S.from, cur: S.cur, t: au.currentTime || 0, shuffle: S.shuffle, repeat: S.repeat, look: S.look, light: S.light }, 'state').catch(() => {});
-const saveList = l => DB.put('lists', { ...l }).catch(() => toast('플리를 저장하지 못했어. 폰 저장 공간을 확인해 줘.'));
+const saveState = () => DB.put('kv', { view: S.view, from: S.from, cur: S.cur, t: au.currentTime || 0, shuffle: S.shuffle, repeat: S.repeat, look: S.look, light: S.light, theme: S.theme, rays: S.rays, font: S.font }, 'state').catch(() => {});
+const saveList = l => DB.put('lists', { ...l }).catch(() => toast('플리를 저장하지 못했어. 저장 공간을 확인해 줘.'));
 
 let toastT;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3600); }
@@ -472,18 +472,12 @@ function tapRow(id) {
   drawBands(); playTrack(id);
 }
 
-/* 낮과 밤: 폰 설정을 따라가거나 직접 고름 */
-const dark = matchMedia('(prefers-color-scheme:dark)');
-function drawLight() {
-  const th = document.documentElement.dataset.theme, n = S.light === 'auto' ? (th ? th === 'dark' : dark.matches) : S.light === 'night';
-  document.documentElement.classList.toggle('night', n); $('meta[name=theme-color]').content = n ? '#1c1916' : '#e1ded7'; Deck.mood({ night: n });
-}
-dark.addEventListener('change', drawLight);
-new MutationObserver(drawLight).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-
+/* 책상은 화면 끝까지 깔고, 턴테이블은 제자리에 */
 function layout() {
   const h = $('#hero').getBoundingClientRect(), d = $('#disc').getBoundingClientRect(), k = $('#keys').getBoundingClientRect(); if (!h.width) return;
-  Deck.size(d.top - h.top - h.width * .236, k.height ? k.top - h.top : h.height * 3);
+  const all = document.documentElement.clientWidth, c = $('#scene'); c.style.left = -h.left + 'px'; c.style.width = all + 'px';
+  $('#hero').style.setProperty('--hl', h.left + 'px'); $('#hero').style.setProperty('--hr', Math.max(0, all - h.right) + 'px');
+  Deck.size(d.top - h.top - h.width * .236, k.height ? k.top - h.top : h.height * 3, h.width, h.left, all - h.right > h.width * .5 ? .84 : 0);
 }
 
 /* 톤암을 잡고 다른 곡에 올려놓기 */
@@ -493,7 +487,7 @@ function layout() {
   const spot = e => { const h = $('#hero').getBoundingClientRect(), d = $('#disc').getBoundingClientRect(); return [(e.clientX - h.left) / h.width, (e.clientY - d.top) / h.width + .236]; };
   const show = p => {
     at = p; const c = p === null ? null : cuts.find(x => p < x.b) || cuts.at(-1); tag.hidden = false; $('.top').classList.add('off');
-    tag.children[0].textContent = c ? S.tracks.get(c.id).title : '내려놓으면 멈춰'; tag.children[1].textContent = c ? mmss((p - c.a) / (c.b - c.a || 1) * c.dur) : '';
+    tag.children[0].textContent = c ? '놓으면' : '놓으면 멈춰'; tag.children[1].textContent = c ? S.tracks.get(c.id).title : ''; tag.children[2].textContent = c ? mmss((p - c.a) / (c.b - c.a || 1) * c.dur) + '부터' : '';
   };
   hd.addEventListener('pointerdown', e => { e.preventDefault(); hd.setPointerCapture(e.pointerId); const [x, y] = spot(e), [tx, ty] = Deck.tip(), h = $('#hero').getBoundingClientRect(), d = $('#disc').getBoundingClientRect(); off = [tx / h.width - x, (ty - (d.top - h.top)) / h.width + .236 - y]; moved = false; Deck.grab(true); });
   hd.addEventListener('pointermove', e => { if (!hd.hasPointerCapture(e.pointerId)) return; const [x, y] = spot(e); moved = true; show(Deck.drag(x + off[0], y + off[1])); });
@@ -569,11 +563,9 @@ function listSheet() {
         sleeve(jacketSrc(id)), el('b', {}, name), el('small', {}, `${ids.length}곡`)),
       l ? el('button', { class: 'round', 'aria-label': `${name} 꺼내 보기`, onclick: () => jacketSheet(l) }, icon('more')) : null);
   };
-  const seg = el('div', { class: 'seg', role: 'group', 'aria-label': '화면 밝기' }, el('span', {}, '화면'), ...[['auto', '자동'], ['day', '낮'], ['night', '밤']].map(([k, n]) =>
-    el('button', { 'aria-pressed': String(S.light === k), onclick: e => { S.light = k; for (const b of e.currentTarget.parentNode.querySelectorAll('button')) b.setAttribute('aria-pressed', b === e.currentTarget); drawLight(); saveState(); } }, n)));
   openSheet(el('h2', {}, '플리'), drawerButton(), el('div', { class: 'crate' }, lp('all', '모든 노래'), ...S.lists.filter(l => !l.eve).map(l => lp(l.id, l.name, l))),
-    buttons(el('button', { class: 'ghost', onclick: () => newList(l => show(l.id)) }, '새 플리')), seg,
-    S.tracks.size ? el('p', { class: 'foot' }, `이 폰에 ${S.tracks.size}곡, ${sizeText(total)}가 저장돼 있어. 원본 파일은 따로 보관해 줘.`) : '');
+    buttons(el('button', { class: 'ghost', onclick: () => newList(l => show(l.id)) }, '새 플리')), el('div', { class: 'opts' }, opt('꾸미기', lookSheet, { right: '테마, 빛, 글꼴' })),
+    S.tracks.size ? el('p', { class: 'foot' }, `이 기기에 ${S.tracks.size}곡, ${sizeText(total)}가 저장돼 있어. 원본 파일은 따로 보관해 줘.`) : '');
 }
 function trackMenu(id) {
   const t = S.tracks.get(id), l = S.lists.find(x => x.id === S.view);
@@ -582,7 +574,7 @@ function trackMenu(id) {
     opt('제목, 가수 고치기', () => editTrack(id)),
     navigator.canShare && navigator.canShare({ files: [new File(['a'], 'a.mp3', { type: 'audio/mpeg' })] }) ? opt('파일로 꺼내기', () => shareTrack(id)) : '',
     l ? opt('이 플리에서 빼기', () => { l.ids = l.ids.filter(i => i !== id); saveList(l); closeSheet(); drawRows(); }) : '',
-    opt('폰에서 지우기', () => confirmSheet(`「${t.title}」 지울까?`, '이 폰에 넣어 둔 파일이 지워지고, 되돌릴 수 없어. 원본 파일이 있으면 다시 넣을 수 있어.', '지우기', () => removeTrack(id)), { cls: 'bad' }));
+    opt('기기에서 지우기', () => confirmSheet(`「${t.title}」 지울까?`, '이 기기에 넣어 둔 파일이 지워지고, 되돌릴 수 없어. 원본 파일이 있으면 다시 넣을 수 있어.', '지우기', () => removeTrack(id)), { cls: 'bad' }));
 }
 function putIn(id) {
   openSheet(el('h2', {}, '어느 플리에 담을까?'),
@@ -658,7 +650,7 @@ async function addFiles(files) {
   drawRows();
   if (S.cur) warmNext(); else if (ok) { S.from = S.view; playTrack(idsOf(S.view)[0], 0, false); }
   if (ok && navigator.storage?.persist) navigator.storage.persist().catch(() => {});
-  if (full) toast(`폰 저장 공간이 모자라서 ${ok}곡까지만 넣었어. 공간을 비우고 나머지를 다시 넣어 줘.`);
+  if (full) toast(`저장 공간이 모자라서 ${ok}곡까지만 넣었어. 공간을 비우고 나머지를 다시 넣어 줘.`);
   else if (bad.length) toast(`노래 파일이 아니라서 못 넣었어: ${bad.length === 1 ? bad[0] : bad.length + '개'}.${/\.zip$/i.test(bad[0]) ? ' 압축을 풀고 안에 든 노래를 넣어 줘.' : ''}`);
   else toast(ok ? `${ok}곡 넣었어.` : dup ? '이미 있는 노래야.' : '넣은 노래가 없어.');
   saveState();
@@ -687,7 +679,7 @@ addEventListener('keydown', e => {
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer?.files.length) addFiles(e.dataTransfer.files); });
 new IntersectionObserver(([e]) => { $('#mini').hidden = e.isIntersecting || !S.cur; }).observe($('#keys'));
-new ResizeObserver(layout).observe($('#hero'));
+new ResizeObserver(layout).observe($('#hero')); addEventListener('resize', layout);
 
 /* ───────── 시작 ───────── */
 (async () => {
@@ -700,14 +692,14 @@ new ResizeObserver(layout).observe($('#hero'));
     if (st) {
       const okList = l => l === 'all' || S.lists.some(x => x.id === l);
       S.view = okList(st.view) ? st.view : 'all'; S.from = okList(st.from) ? st.from : 'all';
-      S.shuffle = !!st.shuffle; S.repeat = st.repeat || 'all'; S.look = st.look ? 1 : 0; S.light = st.light || 'auto';
+      S.shuffle = !!st.shuffle; S.repeat = st.repeat || 'all'; S.look = st.look ? 1 : 0; S.light = st.light || 'auto'; S.theme = st.theme || 'base'; S.rays = st.rays || 'glass'; S.font = st.font || 'base';
       if (S.shuffle) remix(st.cur);
       drawModes(); drawRows();
       if (S.tracks.has(st.cur)) playTrack(st.cur, st.t, false);
     }
   } catch (e) { console.error(e); toast('저장된 노래를 못 읽었어. 앱을 껐다 켜 봐.'); }
   drawModes(); drawRows(); if (!S.cur) drawStage(); drawPlay();
-  drawLight(); Deck.mood({ look: S.look }); Deck.now('night'); Deck.now('look');
+  drawLook(); fontReady(fontNow()).then(() => { if (S.font !== 'base' && S.cur) { labelUrl.clear(); picFor = null; showPicture(S.tracks.get(S.cur)); } }); Deck.mood({ look: S.look }); Deck.now('night'); Deck.now('look');
   Deck.start($('#scene')).then(layout).catch(e => { console.error(e); $('#hero').classList.add('plain'); });
   if ('serviceWorker' in navigator && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

@@ -6,13 +6,13 @@
 const Deck = (() => {
   const C = [.446, .640], P = [.893, .232], RV = .404, TIP = [-.03582, .62974]; // 판 가운데, 톤암 축, 판 반지름, 바늘 자리
   const OUT = .386, IN = .180, REST = -5 * Math.PI / 180; // 첫 곡 시작, 마지막 곡 끝, 톤암 쉬는 각도
-  const SRC = { da: 'img/deck-a.webp', db: 'img/deck-b.webp', dc: 'img/deck-c.webp', arm: 'img/arm.png', shape: 'img/arm-shape.png' };
+  const SRC = { da: 'img/desk-a.webp', db: 'img/desk-b.webp', dc: 'img/desk-c.webp', arm: 'img/arm.png', shape: 'img/arm-shape.png' };
   const still = matchMedia('(prefers-reduced-motion:reduce)');
 
-  const VS = 'attribute vec2 a;uniform vec2 S;varying vec2 p;void main(){p=vec2(a.x*.5+.5,(.5-a.y*.5)*S.y);gl_Position=vec4(a,0.,1.);}';
+  const VS = 'attribute vec2 a;uniform vec4 S;varying vec2 p;void main(){p=vec2(mix(S.x,S.y,a.x*.5+.5),mix(S.z,S.w,.5-a.y*.5));gl_Position=vec4(a,0.,1.);}';
   const FS = `precision highp float;varying vec2 p;
-uniform sampler2D da,db,dc,arm,shape,c0,c1,band;
-uniform vec2 S;uniform float oy,ky,night,rot,th,lift,rec,look,mixc,lamp,sun;uniform vec3 press,floorc;
+uniform sampler2D da,db,dc,arm,shape,c0,c1,band,lit;
+uniform vec4 LB;uniform float fx,oy,ky,night,rot,th,lift,rec,look,mixc,lamp,sun;uniform vec3 press,floorc;
 const vec2 C=vec2(.446,.640),P=vec2(.893,.232);const float RV=.404,RL=.146;
 float h1(float x){return fract(sin(x*127.1)*43758.5453);}
 float h2(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
@@ -22,25 +22,21 @@ vec3 dec(vec2 uv){vec3 t=vec3(texture2D(da,uv).r,texture2D(db,uv).r,texture2D(dc
 // 아무것도 없는 평평한 자리의 밝기 (실내빛, 햇빛, 램프)
 float lampAt(vec2 q){vec3 d=vec3(1.15,-.21,.62)-vec3(q,0.);float d2=dot(d,d);float z=.62/sqrt(d2);return .74*z*(.95/(d2+.10))*smoothstep(-.1,.5,z)+.012;}
 vec3 flatAt(vec2 q){return vec3(.684,.541,lampAt(q));}
-// 창으로 드는 햇빛: 비스듬한 창틀 그림자
-float win(vec2 q){float a=-.60;q-=vec2(.30+sun*.16,.50);q=vec2(q.x*cos(a)-q.y*sin(a),q.x*sin(a)+q.y*cos(a));q.x+=q.y*.16;float e=.016+.012*smoothstep(-.6,.8,q.y);
- float o=smoothstep(-.34-e,-.34+e,q.x)*smoothstep(.34+e,.34-e,q.x)*smoothstep(-1.2,-1.1,q.y)*smoothstep(.98+e*2.,.98-e*2.,q.y);
- float m=smoothstep(.016-e*.6,.016+e,abs(q.x));float y=abs(fract(q.y/.46+.5)-.5)*.46;m*=smoothstep(.013-e*.6,.013+e,y);return o*m;}
 vec3 lin(vec3 c){return pow(c,vec3(2.2));}
 vec3 pic(vec2 uv){return lin(mix(texture2D(c0,uv).rgb,texture2D(c1,uv).rgb,mixc));}
 float wedge(vec2 R,vec2 T,vec2 q,vec2 dir,float z,float k,float j){vec3 l=normalize(vec3(dir,z)),v=normalize(vec3(-q*.55,1.));vec3 h=normalize(l+v);float t=dot(h.xy,T)+j;float r=dot(h.xy,R);return exp(-t*t*k)*(.30+.70*smoothstep(.0,.34,abs(r)));}
 void main(){
- vec2 s=vec2(p.x,p.y-oy),kq=vec2(p.x,p.y-ky);vec3 F=flatAt(s),ra=vec3(1.);float Fz=F.z;F.z=F.z/(1.+.95*F.z)*1.45;
+ vec2 s=vec2(p.x,p.y-oy),kq=vec2(p.x,p.y-ky);vec3 F=flatAt(s),ra=vec3(1.);F.z=F.z/(1.+.95*F.z)*1.45;
  // 판과 버튼 그림을 평평한 자리에 대한 비율로 읽어서 얹기
- vec3 inS=vec3(vec2(smoothstep(1.095,1.075,s.y)),smoothstep(1.097,1.0,s.y));if(s.y<1.1){ra=mix(vec3(1.),dec(vec2(s.x,max(s.y,.002)/1.397436))/flatAt(vec2(s.x,max(s.y,.0))),inS);}
- float kw=smoothstep(0.,.045,kq.y)*smoothstep(.2949,.25,kq.y);
+ vec3 inS=vec3(vec2(smoothstep(1.095,1.075,s.y)),smoothstep(1.097,1.0,s.y));if(s.y<1.1&&s.x>-.178&&s.x<1.178){vec2 e=vec2(smoothstep(-.178,-.10,s.x)*smoothstep(1.178,1.10,s.x),0.);ra=mix(vec3(1.),dec(vec2((s.x+.18)/1.359829,max(s.y,.002)/1.397436))/flatAt(vec2(s.x,max(s.y,.0))),inS*e.x);}
+ float kw=smoothstep(0.,.045,kq.y)*smoothstep(.2949,.25,kq.y)*smoothstep(0.,.05,kq.x)*smoothstep(1.,.95,kq.x);
  if(kw>0.){vec2 g=kq;float d=1.;vec3 kx=vec3(.268,.5,.732),kr=vec3(.062,.0935,.062);
   for(int i=0;i<3;i++){float x=i==0?kx.x:i==1?kx.y:kx.z,r=i==0?kr.x:i==1?kr.y:kr.z,pr=i==0?press.x:i==1?press.y:press.z;vec2 o=vec2(x,.1475);float e=length(kq-o);if(e<r+.002){g=o+(kq-o)*(1.+.035*pr);d=(1.-.13*pr-.10*pr*smoothstep(r*.5,r,e))*(1.+1.05*night*smoothstep(r,r-.006,e));}}
-  vec3 k=dec(vec2(g.x,(1.102564+g.y)/1.397436))/flatAt(g)*d;ra=mix(ra,k,kw);}
- float low=smoothstep(oy+1.03,oy+1.40,p.y);
- float g=mix(mix(.17,1.,win(s)),.80,low);
+  vec3 k=dec(vec2((g.x+.18)/1.359829,(1.102564+g.y)/1.397436))/flatAt(g)*d;ra=mix(ra,k,kw);}
+ float low=1.-(1.-smoothstep(oy+1.03,oy+1.40,p.y))*(1.-smoothstep(fx,fx+.62,p.x));
+ vec3 lt=texture2D(lit,vec2((s.x-LB.x)/(LB.y-LB.x),(s.y-LB.z)/(LB.w-LB.z))).rgb;lt=mix(lt*lt*1.6,vec3(.80),low);float g=dot(lt,vec3(.3333));
  // 빛의 세기와 색: 낮과 밤
- vec3 wA=mix(vec3(.752,.730,.694),vec3(.040,.041,.046),night),wB=vec3(.643,.615,.556)*(1.-night),wC=vec3(.50,.385,.275)*night;
+ vec3 wA=mix(vec3(.752,.730,.694),vec3(.040,.041,.046),night),wB=vec3(.643,.615,.556)*(1.-night)*lt/max(g,.01),wC=vec3(.50,.385,.275)*night;
  // 톤암 자리와 그림자
  float cs=cos(th),sn=sin(th);vec2 q=s-C;float r=length(q)/mix(1.22,1.,rec);
  float on=step(r,RV)*rec,ht=mix(.098,.057,step(length(q),RV+.006))+lift*.055;
@@ -92,15 +88,38 @@ void main(){
  vec2 ua=ARM(rel);if(ua.x>0.&&ua.x<1.&&ua.y>0.&&ua.y<1.){float al=texture2D(shape,ua).r;if(al>.003){vec3 t=pow(texture2D(arm,ua).rgb,vec3(2.2))*1.6;float lz=lampAt(s)/max(lampAt(P+vec2(0.,.3)),.01);
   vec3 a=wA*1.06*t.x+wB*mix(.35,1.,g)*t.y+wC*t.z*mix(1.,lz,.5)*1.15+hot*lamp*.0;col=mix(col,a,al);}}
  // 아래로 갈수록 목록 배경색과 이어지게
- vec3 rw=ra.x*wA*.684+ra.y*wB*.42+ra.z*wC*lampAt(vec2(.5,.15));vec3 rf=wA*.684+wB*.42+wC*lampAt(vec2(.5,.15));
- col=mix(col,floorc*rw/rf,low);
+ vec3 wF=vec3(.643,.615,.556)*(1.-night);vec3 rw=ra.x*wA*.684+ra.y*wF*.42+ra.z*wC*lampAt(vec2(.5,.15));vec3 rf=wA*.684+wF*.42+wC*lampAt(vec2(.5,.15));
+ col=mix(col,floorc*mix(vec3(1.),rw/rf,step(p.x,1.)*step(0.,p.x)),low);
  col=col/(1.+max(col-.86,0.)*.9);col=pow(clamp(col,0.,1.),vec3(1./2.2));col+=(h2(gl_FragCoord.xy*.37)-.5)*mix(.014,.012,night);gl_FragColor=vec4(col,1.);}`;
 
-  let cv, gl, pr, U = {}, tex = {}, imgs, ok = false, raf = 0, last = 0, full = true, W = 1, H = 1;
+  /* 낮에 드는 빛. 자주 안 바뀌니까 작은 그림으로 한 번만 그려 두고 씀 (0 나뭇잎, 1 한 줄기, 2 유리) */
+  const LS = `precision highp float;varying vec2 p;uniform float sun,mode;
+float leaf(vec2 q,float L,float w,float e){q.y=abs(q.y);float x=clamp(q.x/L,0.,1.);float h=w*pow(max(sin(3.1416*pow(x,.82)),.0001),.9)*(1.-.18*x);float d=max(q.y-h,max(-q.x,q.x-L));return smoothstep(e,-e,d);}
+float branch(vec2 q,vec2 o,float a,float len,float k,float e,float sd){q-=o;float c=cos(a),s=sin(a);q=vec2(q.x*c+q.y*s,-q.x*s+q.y*c);q.y-=k*q.x*q.x;float v=smoothstep(.0035+e*.8,.0035-e*.8,abs(q.y))*smoothstep(-e,e,q.x)*smoothstep(len+e,len-e,q.x)*.8;
+ for(int i=0;i<13;i++){float t=(float(i)+.6)/13.;float r=fract(sin((float(i)+sd)*91.7)*4371.3);float sg=mod(float(i),2.)<.5?1.:-1.;vec2 b=q-vec2(t*len,0.);float an=sg*(.62+.34*r-.30*t);float ca=cos(an),sa=sin(an);b=vec2(b.x*ca+b.y*sa,-b.x*sa+b.y*ca);v=max(v,leaf(b,(.135+.05*r)*(1.-.45*t*t),.021+.007*r,e*(.8+.7*r)));}
+ vec2 b=q-vec2(len*.98,0.);return max(v,leaf(b,.10,.017,e));}
+vec3 spec(float t){vec3 c=vec3(exp(-pow((t-.20)/.17,2.)),exp(-pow((t-.48)/.17,2.)),exp(-pow((t-.76)/.18,2.)));c.r+=.45*exp(-pow((t-.97)/.09,2.));return c;}
+void main(){vec2 q=p;vec3 g;
+ if(mode<.5){q-=vec2(sun*.05,sun*.03);float v=0.;
+  v=max(v,branch(q,vec2(1.12,-.16),2.62,.98,.20,.010,1.)*.92);
+  v=max(v,branch(q,vec2(.52,-.24),1.98,.80,-.26,.016,17.)*.78);
+  v=max(v,branch(q,vec2(1.30,.34),2.86,.78,.30,.022,31.)*.62);
+  v=max(v,branch(q,vec2(-.34,-.10),.70,.62,.24,.020,47.)*.60);
+  float far=smoothstep(1.55,.15,q.y+q.x*.16);g=vec3(mix(.46,1.,far))*(1.-.80*v);}
+ else if(mode<1.5){float a=.80;vec2 r=vec2(q.x*cos(a)+q.y*sin(a),-q.x*sin(a)+q.y*cos(a));r.y-=-.02+sun*.10;float w=.84+r.x*.16,e=.014+.030*smoothstep(-.2,1.4,r.x);
+  float b=smoothstep(-.185*w-e,-.185*w+e,r.y)*smoothstep(.150*w+e,.150*w-e,r.y);float n=smoothstep(.205*w-e,.205*w+e,r.y)*smoothstep(.238*w+e,.238*w-e,r.y);
+  g=vec3(.10+.92*max(b,n*.8)*mix(1.,.72,smoothstep(.2,1.5,r.x)));}
+ else{float a=.62;vec2 o=vec2(-.10,.02);vec2 r=q-o;r=vec2(r.x*cos(a)+r.y*sin(a),-r.x*sin(a)+r.y*cos(a));r.y-=.03+sun*.06;float w=.055+.150*max(r.x,0.),t=r.y/w*.5+.5;float bend=r.x*r.x*.05;t+=bend;
+  float in1=smoothstep(-.12,.10,t)*smoothstep(1.14,.92,t)*smoothstep(-.1,.25,r.x);vec3 c=spec(clamp(t,0.,1.));
+  vec2 r2=r;r2.y-=-.30-.06*r.x;float t2=r2.y/(.012+.045*max(r2.x,0.))*.5+.5;float in2=smoothstep(-.1,.12,t2)*smoothstep(1.12,.9,t2)*smoothstep(.1,.5,r2.x)*.55;
+  float base=mix(.58,.40,smoothstep(0.,1.5,q.y));g=vec3(base)+c*in1*.95*mix(1.,.62,smoothstep(.3,1.5,r.x))+spec(clamp(t2,0.,1.))*in2*.7;}
+ gl_FragColor=vec4(sqrt(clamp(g/1.6,0.,1.)),1.);}`;
+
+  let cv, gl, pr, lp, LU = {}, fb, U = {}, tex = {}, imgs, ok = false, raf = 0, last = 0, full = true, W = 1, H = 1, X0 = 0, X1 = 1, FX = 99, mode = 0, litFor = '';
   let covers = [null, null], front = 0, bandPx = new Uint8Array(512 * 4);
   const s = { oy: .06, ky: 1.6, night: 0, rot: 0, spin: 0, th: REST, lift: 0, rec: 0, look: 0, mixc: 0, lamp: 0, sun: 0, press: [0, 0, 0] };
   const to = { night: 0, spin: 0, th: REST, lift: 0, rec: 0, look: 0, lamp: 0, sun: 0, press: [0, 0, 0] };
-  const FLOOR = [[225, 222, 215], [28, 25, 22]].map(c => c.map(v => Math.pow(v / 255, 2.2)));
+  let FLOOR = [[225, 222, 215], [28, 25, 22]].map(c => c.map(v => Math.pow(v / 255, 2.2)));
   let hold = false, hopT = 0;
 
   const load = async src => { const i = new Image(); i.src = src; await i.decode(); return i; };
@@ -112,23 +131,34 @@ void main(){
   }
   const blank = () => { const c = document.createElement('canvas'); c.width = c.height = 4; const x = c.getContext('2d'); x.fillStyle = '#b9b2a4'; x.fillRect(0, 0, 4, 4); return c; };
   function setup() {
-    pr = gl.createProgram();
-    for (const [t, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(o)); gl.attachShader(pr, o); }
-    gl.linkProgram(pr); gl.useProgram(pr); U = {};
-    for (const n of ['S', 'oy', 'ky', 'night', 'rot', 'th', 'lift', 'rec', 'look', 'mixc', 'lamp', 'sun', 'press', 'floorc', 'da', 'db', 'dc', 'arm', 'shape', 'c0', 'c1', 'band']) U[n] = gl.getUniformLocation(pr, n);
+    const make = fs => {
+      const pg = gl.createProgram();
+      for (const [t, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(o)); gl.attachShader(pg, o); }
+      gl.bindAttribLocation(pg, 0, 'a'); gl.linkProgram(pg); return pg;
+    };
+    const at = (pg, ns) => Object.fromEntries(ns.map(n => [n, gl.getUniformLocation(pg, n)]));
+    lp = make(LS); LU = at(lp, ['S', 'sun', 'mode']); pr = make(FS); U = at(pr, ['S', 'LB', 'fx', 'lit', 'oy', 'ky', 'night', 'rot', 'th', 'lift', 'rec', 'look', 'mixc', 'lamp', 'press', 'floorc', 'da', 'db', 'dc', 'arm', 'shape', 'c0', 'c1', 'band']);
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const a = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     tex = {}; for (const k in imgs) tex[k] = texture(imgs[k]);
-    tex.c0 = texture(covers[0] || blank()); tex.c1 = texture(covers[1] || blank()); tex.band = texture(bandPx); ok = true; full = true;
+    tex.c0 = texture(covers[0] || blank()); tex.c1 = texture(covers[1] || blank()); tex.band = texture(bandPx); tex.lit = texture(blank()); fb = gl.createFramebuffer(); litFor = ''; ok = true; full = true;
+  }
+  const LY = [-.12, 1.5];
+  function light() {
+    const w = Math.min(1100, Math.round(460 * (X1 - X0))), h = 740, key = [mode, Math.round(s.sun * 160), w, X0.toFixed(3)].join(); if (key === litFor) return; litFor = key;
+    gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, tex.lit); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex.lit, 0);
+    gl.useProgram(lp); gl.disable(gl.SCISSOR_TEST); gl.viewport(0, 0, w, h); gl.uniform4f(LU.S, X0, X1, LY[1], LY[0]); gl.uniform1f(LU.sun, s.sun); gl.uniform1f(LU.mode, mode);
+    gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   function draw() {
     if (!ok || gl.isContextLost()) return;
-    gl.viewport(0, 0, cv.width, cv.height);
+    light(); gl.useProgram(pr); gl.viewport(0, 0, cv.width, cv.height);
     if (full) gl.disable(gl.SCISSOR_TEST);
-    else { const u = cv.width, top = Math.floor((s.oy + .19) * u), h = Math.ceil(.90 * u); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, cv.height - top - h, u, h); } // 돌아가는 판 자리만 다시 그림
-    ['da', 'db', 'dc', 'arm', 'shape', 'c0', 'c1', 'band'].forEach((k, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[k]); gl.uniform1i(U[k], i); });
-    gl.uniform2f(U.S, 1, H / W);
-    for (const k of ['oy', 'ky', 'night', 'rot', 'th', 'lift', 'rec', 'look', 'mixc', 'lamp', 'sun']) gl.uniform1f(U[k], s[k]);
+    else { const u = cv.width / (X1 - X0), top = Math.floor((s.oy + .19) * u), h = Math.ceil(.90 * u); gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.floor(-X0 * u), cv.height - top - h, Math.ceil(u), h); } // 돌아가는 판 자리만 다시 그림
+    ['da', 'db', 'dc', 'arm', 'shape', 'c0', 'c1', 'band', 'lit'].forEach((k, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[k]); gl.uniform1i(U[k], i); });
+    gl.uniform4f(U.S, X0, X1, 0, H / W); gl.uniform4f(U.LB, X0, X1, LY[0], LY[1]); gl.uniform1f(U.fx, FX);
+    for (const k of ['oy', 'ky', 'night', 'rot', 'th', 'lift', 'rec', 'look', 'mixc', 'lamp']) gl.uniform1f(U[k], s[k]);
     gl.uniform3fv(U.press, s.press); gl.uniform3fv(U.floorc, FLOOR[0].map((v, i) => v + (FLOOR[1][i] - v) * s.night));
     gl.drawArrays(gl.TRIANGLES, 0, 3); full = false;
   }
@@ -165,10 +195,25 @@ void main(){
       document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); }); this.size(); kick();
     },
     /* 화면 크기, 판 위쪽 여백, 버튼 띠 자리 (px) */
-    size(oy, ky) {
+    size(oy, ky, unit, left, fade) {
       if (!cv) return;
-      if (oy !== undefined) { W = cv.clientWidth || 1; H = cv.clientHeight || 1; s.oy = oy / W; s.ky = ky / W; const r = Math.min(2.5, devicePixelRatio || 1), w = Math.min(1200, Math.round(W * r)), h = Math.round(w * H / W); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
+      if (oy !== undefined) {
+        const all = cv.clientWidth || 1; W = unit || all; H = cv.clientHeight || 1; s.oy = oy / W; s.ky = ky / W; X0 = -(left || 0) / W; X1 = X0 + all / W; FX = fade || 99;
+        const r = Math.min(2.5, devicePixelRatio || 1, 1200 / W, 2400 / all), w = Math.round(all * r), h = Math.round(w * H / all); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      }
       kick();
+    },
+    /* 테마 바닥색(낮, 밤)과 낮에 드는 빛 */
+    dress({ floors, rays }) { if (floors) FLOOR = floors.map(c => c.map(v => Math.pow(v / 255, 2.2))); if (rays !== undefined) { mode = rays; litFor = ''; } kick(); },
+    /* 빛 고르는 화면의 작은 견본: 진짜 빛을 작게 그려서 돌려줌 */
+    sample(m) {
+      const N = 200, c = document.createElement('canvas'); c.width = c.height = N; if (!ok) return c;
+      const t = texture(blank()), px = new Uint8Array(N * N * 4); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.useProgram(lp); gl.disable(gl.SCISSOR_TEST); gl.viewport(0, 0, N, N);
+      const [x, y, w] = m === 0 ? [.02, -.10, .62] : m === 1 ? [-.02, .02, .86] : [.02, .02, .84]; gl.uniform4f(LU.S, x, x + w, y + w, y); gl.uniform1f(LU.sun, 0); gl.uniform1f(LU.mode, m); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.readPixels(0, 0, N, N, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteTexture(t); litFor = ''; kick();
+      const X = c.getContext('2d'), D = X.createImageData(N, N), K = [.80, .775, .715]; for (let i = 0; i < px.length; i += 4) { for (let j = 0; j < 3; j++) { const v = px[i + j] / 255, l = K[j] * (.42 + .72 * v * v * 1.6); D.data[i + j] = 255 * Math.pow(Math.min(1, l / (1 + Math.max(0, l - .86) * .9)), 1 / 2.2); } D.data[i + 3] = 255; }
+      X.putImageData(D, 0, 0); return c;
     },
     cover(img) {
       front = 1 - front; covers[front] = img;

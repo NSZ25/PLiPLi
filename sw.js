@@ -1,8 +1,10 @@
 // 인터넷이 없을 때도 앱이 열리게 앱 파일만 저장해 둠.
 // 아래 목록에 있는 파일만 다루고, 노래나 플리는 여기를 지나가지 않음.
-const NAME = 'pli-lp-2';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'jacket.js', 'turntable.js', 'av-regular.woff', 'av-bold.woff', 'img/deck-a.webp', 'img/deck-b.webp', 'img/deck-c.webp', 'img/arm.png', 'img/arm-shape.png', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
-const OURS = new Set(FILES.map(f => new URL(f, self.location).href));
+const NAME = 'pli-lp-3';
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'jacket.js', 'look.js', 'turntable.js', 'av-regular.woff', 'av-bold.woff', 'img/desk-a.webp', 'img/desk-b.webp', 'img/desk-c.webp', 'img/arm.png', 'img/arm-shape.png', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+// 고른 글꼴만 처음 쓸 때 받아 둠
+const LAZY = ['fonts/ko-gowundodum.woff2', 'fonts/ko-gowunbatang.woff2', 'fonts/ko-songmyung.woff2', 'fonts/ko-diphylleia.woff2', 'fonts/ko-coding.woff2', 'fonts/en-quicksand.woff2', 'fonts/en-garamond.woff2', 'fonts/en-fell.woff2', 'fonts/en-cormorant.woff2', 'fonts/en-elite.woff2'];
+const OURS = new Set([...FILES, ...LAZY].map(f => new URL(f, self.location).href));
 self.addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('pli-') && k !== NAME).map(k => caches.delete(k)))).then(() => self.clients.claim())));

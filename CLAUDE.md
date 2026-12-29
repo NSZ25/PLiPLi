@@ -18,5 +18,11 @@
 - nsz25.github.io 아래 다른 앱들과 브라우저 저장 공간을 같이 쓴다. 그쪽 저장소를 읽거나 지우지 않는다.
 
 ## 파일
-- `index.html` 화면 뼈대, `style.css` 모양, `app.js` 기능, `jacket.js` 플리 재킷과 설명과 EVE 서랍, `turntable.js` 턴테이블 그림(WebGL), `sw.js` 인터넷 없이 열기
+- `index.html` 화면 뼈대, `style.css` 모양, `app.js` 기능, `jacket.js` 플리 재킷과 설명과 EVE 서랍, `look.js` 꾸미기(테마, 낮에 드는 빛, 글꼴), `turntable.js` 턴테이블 그림(WebGL), `sw.js` 인터넷 없이 열기
 - 파일을 고쳐 올릴 때는 sw.js의 `NAME` 번호를 하나 올린다.
+
+## 꾸미기
+- 지금 모습은 테마 `base`(기본)다. 새 테마는 look.js의 `THEMES`에 한 줄, style.css에 `[data-skin=이름]` 색을 더해서 만든다. 기본 테마는 지우지 않는다.
+- 밤 화면은 지금 그대로 둔다. 낮에 드는 빛은 창틀 그림자를 쓰지 않는다. 종류는 turntable.js의 `LS`에 있다.
+- 글꼴은 무료 라이선스인 것만 `fonts/`에 넣고 look.js `FONTS`, style.css `@font-face`, index.html CSP `font-src`, sw.js `LAZY`, `fonts/LICENSES.txt`를 같이 고친다.
+- 창은 폼처럼 만들지 않는다. 이름과 설명은 그 자리에서 바로 고치고, EVE 연도는 라디오 눈금으로 맞춘다.
