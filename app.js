@@ -365,7 +365,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveS
 function mediaInfo() {
   const ms = navigator.mediaSession, t = S.tracks.get(S.cur);
   if (!ms || !t || !window.MediaMetadata) return;
-  ms.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album || nameOf(S.from), artwork: [{ src: artOf(t), sizes: '512x512', type: 'image/jpeg' }] });
+  ms.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album || nameOf(S.from), artwork: [{ src: covers.has(t.id) || !jackets.has(S.from) ? artOf(t) : jackets.get(S.from).src, sizes: '512x512', type: 'image/jpeg' }] });
 }
 if (navigator.mediaSession) {
   const on = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch { /* 없는 기기 */ } };
@@ -377,8 +377,8 @@ if (navigator.mediaSession) {
 /* ───────── 화면 ───────── */
 let picFor = null;
 async function showPicture(t) {
-  const key = t.id + t.title + t.artist; if (picFor === key) return; picFor = key;
-  const src = artOf(t), pic = new Image(); pic.src = src; try { await pic.decode(); } catch { return; }
+  const src = discPic(t), key = src; if (picFor === key) return; picFor = key;
+  const pic = new Image(); pic.src = src; try { await pic.decode(); } catch { return; }
   if (picFor !== key) return;
   Deck.cover(pic); $('#miniDisc').style.setProperty('--pic', `url(${src})`);
 }
@@ -445,6 +445,7 @@ function drawModes() {
 function drawRows() {
   const ids = idsOf(S.view), box = $('#rows');
   $('#listName').textContent = nameOf(S.view); $('#bigName').textContent = nameOf(S.view);
+  const vl = S.lists.find(x => x.id === S.view); $('#moreBtn').hidden = !vl; $('#desc').textContent = vl?.desc || ''; $('#desc').hidden = !vl?.desc;
   box.className = S.ordering ? 'ordering' : '';
   box.replaceChildren(...ids.map(id => {
     const t = S.tracks.get(id);
@@ -534,7 +535,7 @@ function keyMove(e) {
 
 /* ───────── 아래에서 올라오는 창 ───────── */
 const sheet = $('#sheet');
-function openSheet(...kids) { $('#sheetIn').replaceChildren(...kids); if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; }
+function openSheet(...kids) { $('#sheetIn').replaceChildren(...kids.filter(Boolean)); if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; }
 const closeSheet = () => { if (sheet.open) sheet.close(); };
 sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); });
 const opt = (label, fn, extra = {}) => el('button', { class: 'opt ' + (extra.cls || ''), onclick: fn }, el('span', {}, label), extra.right ? el('small', {}, extra.right) : extra.check ? icon('check', 's') : null);
@@ -562,28 +563,18 @@ function show(id) { S.view = id; S.ordering = false; drawRows(); saveState(); }
 function listSheet() {
   const total = [...S.tracks.values()].reduce((a, t) => a + (t.size || 0), 0);
   const lp = (id, name, l) => {
-    const ids = idsOf(id), first = S.tracks.get(ids[0]);
+    const ids = idsOf(id);
     return el('div', { class: 'cell' },
       el('button', { class: 'lp' + (S.view === id ? ' sel' : ''), onclick: () => { closeSheet(); show(id); if (S.cur && S.from !== id) scrollTo({ top: $('#shelf').offsetTop - 8, behavior: 'smooth' }); } },
-        el('span', { class: 'jacket' }, el('img', { alt: '', src: first && covers.has(first.id) ? covers.get(first.id).src : patternOf({ title: name }).src })), el('b', {}, name), el('small', {}, `${ids.length}곡`)),
-      l ? el('button', { class: 'round', 'aria-label': `${name} 고치기`, onclick: () => listMenu(l) }, icon('more')) : null);
+        sleeve(jacketSrc(id)), el('b', {}, name), el('small', {}, `${ids.length}곡`)),
+      l ? el('button', { class: 'round', 'aria-label': `${name} 꺼내 보기`, onclick: () => jacketSheet(l) }, icon('more')) : null);
   };
   const seg = el('div', { class: 'seg', role: 'group', 'aria-label': '화면 밝기' }, el('span', {}, '화면'), ...[['auto', '자동'], ['day', '낮'], ['night', '밤']].map(([k, n]) =>
     el('button', { 'aria-pressed': String(S.light === k), onclick: e => { S.light = k; for (const b of e.currentTarget.parentNode.querySelectorAll('button')) b.setAttribute('aria-pressed', b === e.currentTarget); drawLight(); saveState(); } }, n)));
-  openSheet(el('h2', {}, '플리'), el('div', { class: 'crate' }, lp('all', '모든 노래'), ...S.lists.map(l => lp(l.id, l.name, l))),
+  openSheet(el('h2', {}, '플리'), drawerButton(), el('div', { class: 'crate' }, lp('all', '모든 노래'), ...S.lists.filter(l => !l.eve).map(l => lp(l.id, l.name, l))),
     buttons(el('button', { class: 'ghost', onclick: () => newList(l => show(l.id)) }, '새 플리')), seg,
     S.tracks.size ? el('p', { class: 'foot' }, `이 폰에 ${S.tracks.size}곡, ${sizeText(total)}가 저장돼 있어. 원본 파일은 따로 보관해 줘.`) : '');
 }
-function listMenu(l) {
-  openSheet(el('h2', {}, l.name),
-    opt('이름 고치기', () => askName('플리 이름', l.name, '저장', v => { l.name = v; saveList(l); drawRows(); })),
-    opt('플리 지우기', () => confirmSheet(`「${l.name}」 플리를 지울까?`, '노래 파일은 안 지워지고 모든 노래에 남아 있어.', '지우기', async () => {
-      S.lists = S.lists.filter(x => x !== l); await DB.del('lists', l.id).catch(() => {});
-      if (S.from === l.id) S.from = 'all'; if (S.view === l.id) S.view = 'all';
-      drawRows(); saveState();
-    }), { cls: 'bad' }));
-}
-
 function trackMenu(id) {
   const t = S.tracks.get(id), l = S.lists.find(x => x.id === S.view);
   openSheet(el('h2', {}, t.title), el('p', { class: 'sub' }, [t.artist, t.album].filter(Boolean).join(', ')),
@@ -685,12 +676,13 @@ const sk = $('#seek');
 const durNow = () => isFinite(au.duration) && au.duration ? au.duration : 0;
 sk.oninput = () => { seeking = true; const p = sk.value / 1000; dial(p); setNeedle(p); $('#tNow').textContent = mmss(p * durNow()); };
 sk.onchange = () => { seeking = false; if (durNow()) au.currentTime = sk.value / 1000 * durNow(); drawTime(); };
+$('#moreBtn').onclick = () => { const l = S.lists.find(x => x.id === S.view); if (l) jacketSheet(l); };
 $('#orderBtn').onclick = () => { S.ordering = !S.ordering; drawRows(); };
-$('#disc').onclick = () => { if (!S.cur) return pick(); S.look = S.look ? 0 : 1; Deck.mood({ look: S.look }); saveState(); };
+$('#disc').onclick = () => { if (!S.cur) return pick(); S.look = S.look ? 0 : 1; showPicture(S.tracks.get(S.cur)); Deck.mood({ look: S.look }); saveState(); };
 [['#prev', 0], ['#play', 1], ['#next', 2]].forEach(([q, i]) => { const b = $(q); b.addEventListener('pointerdown', () => Deck.press(i, true)); for (const e of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(e, () => Deck.press(i, false)); });
 $('#miniGo').onclick = () => scrollTo({ top: 0, behavior: 'smooth' });
 addEventListener('keydown', e => {
-  if (e.key === ' ' && !e.target.closest('button,input,dialog')) { e.preventDefault(); toggle(); }
+  if (e.key === ' ' && !e.target.closest('button,input,textarea,dialog')) { e.preventDefault(); toggle(); }
 });
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer?.files.length) addFiles(e.dataTransfer.files); });
@@ -704,6 +696,7 @@ new ResizeObserver(layout).observe($('#hero'));
     for (const t of tracks) S.tracks.set(t.id, t);
     S.lists = lists.sort((a, b) => a.made - b.made);
     await Promise.all(tracks.map(async t => { const c = await DB.get('covers', t.id).catch(() => null); if (c) covers.set(t.id, c); }));
+    await loadJackets();
     if (st) {
       const okList = l => l === 'all' || S.lists.some(x => x.id === l);
       S.view = okList(st.view) ? st.view : 'all'; S.from = okList(st.from) ? st.from : 'all';
