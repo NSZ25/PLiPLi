@@ -53,7 +53,7 @@ en-vultum.woff2, en-vultum-bold.woff2 — "Vultum" (독일 옛 글씨체)
   Copyright (c) 2010, j. 'mach' wust, with Reserved Font Name UnifrakturMaguntia. Copyright (c) 2009, Peter Wiegel.
   SIL Open Font License 1.1
 
-ko-memo.woff2 — KoPub바탕 Light
+ko-memo.woff2, ko-memo-more.woff2 — KoPub바탕 Light (자주 쓰는 글자와 드문 글자로 나눔)
   Copyright 2014 Ministry of Culture, Sports and Tourism and Korea Publishers Society (kopus@kopus.org), with Reserved Font Name 'KoPub Dotum', 'KoPub Batang'
   SIL Open Font License 1.1
 

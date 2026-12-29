@@ -39,30 +39,26 @@ const topbar = (title, back, more) => el('div', { class: 'bar' }, back ? el('but
 const sleeve = (src, cls = '', ...kids) => el('span', { class: 'jacket ' + cls }, el('img', { alt: '', src }), ...kids);
 const yearTab = y => el('span', { class: 'year' }, String(y));
 
-/* 줄 노트처럼 바로 쓰는 칸. 쓰는 대로 저장됨 */
-function noteBox(l, rows, label) {
-  let tm; const fit = () => { d.style.height = 'auto'; d.style.height = Math.max(rows * 34, d.scrollHeight) + 'px'; };
-  const d = el('textarea', { class: 'lines', value: l.desc || '', maxLength: 600, rows, placeholder: '한마디 적어 두기', 'aria-label': label, oninput: () => { l.desc = d.value.replace(/\s+$/, ''); fit(); clearTimeout(tm); tm = setTimeout(() => saveList(l), 400); }, onblur: () => refreshList(l) });
-  requestAnimationFrame(fit); return d;
-}
-function jacketSheet(l, back = listSheet) {
+/* 앞면에는 이름과 버튼, 뒤집으면 이름과 설명과 속지(liner.js) */
+function jacketSheet(l, back = listSheet, side = 0) {
   if (l.eve) return envelopeSheet(l, back === listSheet ? eveSheet : back);
-  const ids = idsOf(l.id), dur = ids.reduce((a, i) => a + (S.tracks.get(i).dur || 0), 0), again = () => jacketSheet(l, back);
+  const ids = idsOf(l.id), dur = ids.reduce((a, i) => a + (S.tracks.get(i).dur || 0), 0), again = () => jacketSheet(l, back, t.isBack() ? 1 : 0);
   const name = el('input', { class: 'bigname', type: 'text', value: l.name, maxLength: 60, autocomplete: 'off', enterKeyHint: 'done', 'aria-label': '플리 이름', onkeydown: e => { if (e.key === 'Enter') name.blur(); }, onblur: () => { const v = name.value.trim(); if (!v) { name.value = l.name; return; } if (v !== l.name) { l.name = v; saveList(l); refreshList(l); } } });
   const act = (ic, text, fn) => el('button', { class: 'act', onclick: fn }, el('span', {}, icon(ic)), text);
-  openSheet(topbar('', back, () => listMore(l, again)),
-    el('button', { class: 'big', 'aria-label': '재킷 꾸미기', onclick: () => dressSheet(l, again) }, sleeve(jacketSrc(l.id))),
-    name, el('p', { class: 'meta' }, ids.length ? `${ids.length}곡, ${longTime(dur)}` : '아직 담은 곡이 없어'), noteBox(l, 1, '플리 설명'),
+  const t = turner(l, side, bk => withTurn({ way: 'unfold', from: bk }, () => openBook(l, null, () => withTurn({ way: 'foldin', to: () => sheetIn.querySelector('.bk') }, () => jacketSheet(l, back, 1)))));
+  const bar = topbar('', back, () => listMore(l, again)); bar.querySelector('.back').addEventListener('click', e => { if (t.isBack()) { e.stopImmediatePropagation(); t.flip(0); } }, { capture: true });
+  openSheet(bar, t.box, el('div', { class: 'sides' }, el('div', { class: 'frontside' }, name, el('p', { class: 'meta' }, ids.length ? `${ids.length}곡, ${longTime(dur)}` : '아직 담은 곡이 없어'),
     el('div', { class: 'acts' }, el('button', { class: 'ink', onclick: () => {
       closeSheet(); show(l.id); if (!ids.length) return toast('이 플리에 노래를 먼저 담아 줘.');
       S.from = l.id; if (S.shuffle) remix(); drawBands(); playTrack(queue()[0]); scrollTo({ top: 0, behavior: 'smooth' });
-    } }, icon('play'), '이 판 듣기'), act('picture', '재킷', () => dressSheet(l, again)), act('drawer', 'EVE', () => slotSheet(l, again))));
+    } }, icon('play'), '이 판 듣기'), act('picture', '재킷', () => dressSheet(l, again)), act('drawer', 'EVE', () => slotSheet(l, again)))), t.under));
 }
 function listMore(l, back) {
   openSheet(topbar(l.name, back), el('div', { class: 'opts' },
-    opt('플리 지우기', () => confirmSheet(`「${l.name}」 플리를 지울까?`, '재킷과 설명은 지워지고 되돌릴 수 없어. 노래 파일은 모든 노래에 남아 있어.', '지우기', () => dropList(l)), { cls: 'bad' })));
+    opt('플리 지우기', () => confirmSheet(`「${l.name}」 플리를 지울까?`, `재킷과 설명은 지워지고 되돌릴 수 없어. 노래 파일은 모든 노래에${pagesOf(l).length ? ', 속지에 쓴 글은 「글」에' : ''} 남아 있어.`, '지우기', () => dropList(l)), { cls: 'bad' })));
 }
 async function dropList(l) {
+  freeNotes(l);
   S.lists = S.lists.filter(x => x !== l); jackets.delete(l.id);
   for (const [s, k] of [['lists', l.id], ['covers', 'list-' + l.id], ['covers', 'raw-' + l.id]]) await DB.del(s, k).catch(() => {});
   if (S.from === l.id) S.from = 'all'; if (S.view === l.id) S.view = 'all';

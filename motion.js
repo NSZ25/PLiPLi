@@ -35,29 +35,36 @@ const sheet = document.getElementById('sheet'), sheetIn = document.getElementByI
 sheet.tabIndex = -1;
 let turn = { way: 'push' }, running = [], ghosts = [], closing = null;
 const withTurn = (t, fn) => { const was = turn; turn = t; try { return fn(); } finally { turn = was; } };
+const isFull = () => sheet.matches('.letter,.book'); // 편지와 책은 화면 전체
 const goBack = fn => withTurn({ way: 'pop' }, fn);
 const inSheet = n => { const a = n.getBoundingClientRect(), b = sheet.getBoundingClientRect(); return { x: a.left - b.left, y: a.top - b.top, w: a.width }; };
 function settle() { for (const a of running) a.cancel(); running = []; for (const g of ghosts) g.remove(); ghosts = []; sheet.classList.remove('moving'); sheetIn.classList.remove('sliding'); }
 function openSheet(...kids) {
-  const t = turn, fresh = !sheet.open, full = sheet.classList.contains('letter'); settle();
+  const t = turn, fresh = !sheet.open, full = isFull(); settle();
   if (closing) { closing.cancel(); closing = null; sheet.classList.remove('leaving'); }
   if (sheetIn.contains(document.activeElement)) document.activeElement.blur();
-  const live = !fresh && !calm() && t.way !== 'none', box = sheet.getBoundingClientRect(), start = live && t.from ? inSheet(t.from) : null; let g = null;
+  const live = !fresh && !calm() && t.way !== 'none', box = sheet.getBoundingClientRect(), start = live && t.from ? inSheet(t.from) : null, hole = live && t.way === 'unfold' ? t.from.getBoundingClientRect() : null; let g = null;
   if (live) { // 지나가는 화면을 그대로 옮겨 담아 뒀다가 밀어냄
     const at = sheet.scrollTop, inner = document.createElement('div'); g = document.createElement('div'); g.inert = true; g.setAttribute('aria-hidden', 'true'); g.className = `passing ${sheet.className} ${sheetIn.className}`; g.style.height = box.height + 'px'; inner.className = 'was'; inner.append(...sheetIn.childNodes); g.append(inner);
-    if (full) { const c = getComputedStyle(sheet); g.classList.add('ps-full'); g.style.backgroundImage = c.backgroundImage; g.style.backgroundSize = c.backgroundSize; g.style.backgroundPosition = c.backgroundPosition; document.body.append(g); } else sheet.append(g);
+    if (full) { const c = getComputedStyle(sheet); g.classList.add('ps-full'); g.style.backgroundImage = c.backgroundImage; g.style.backgroundSize = c.backgroundSize; g.style.backgroundPosition = c.backgroundPosition; g.style.backgroundColor = c.backgroundColor; document.body.append(g); } else sheet.append(g);
     g.scrollTop = at; ghosts.push(g);
   }
   sheet.className = ''; sheetIn.className = ''; sheetIn.replaceChildren(...kids.filter(Boolean)); if (fresh) { sheet.showModal(); sheet.focus({ preventScroll: true }); } sheet.scrollTop = 0; veil.classList.add('on');
-  queueMicrotask(() => { if (!sheet.open || closing) return; arrive(t, g, box, fresh, full, start); });
+  queueMicrotask(() => { if (!sheet.open || closing) return; arrive(t, g, box, fresh, full, start, hole); });
 }
 const arise = () => glide(sheet, innerWidth >= 700 ? [{ opacity: 0, transform: 'translateY(34px) scale(.955)' }, { opacity: 1, transform: 'none' }] : [{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: innerWidth >= 700 ? 440 : 520 });
-function arrive(t, g, box, fresh, full, start) {
-  const letter = sheet.classList.contains('letter'), run = (...a) => { const x = glide(...a); if (x) running.push(x); };
-  if (fresh || !g) { const a = fresh && !letter ? arise() : null; if (a) { running.push(a); a.finished.then(() => { running = running.filter(x => x !== a); }, () => {}); } return; }
+/* 재킷 자리만큼만 보이게 오려 둠 */
+const holeOf = r => `inset(${Math.max(0, r.top)}px ${Math.max(0, innerWidth - r.right)}px ${Math.max(0, innerHeight - r.bottom)}px ${Math.max(0, r.left)}px round 3px)`;
+function arrive(t, g, box, fresh, full, start, hole) {
+  const letter = isFull(), isBook = sheet.classList.contains('book'), run = (...a) => { const x = glide(...a); if (x) running.push(x); };
+  if (fresh || !g) { const a = fresh && !letter ? arise() : fresh && isBook ? glide(sheet, [{ opacity: 0, transform: 'translateY(46px)' }, { opacity: 1, transform: 'none' }], { duration: 420 }) : null; if (a) { running.push(a); a.finished.then(() => { running = running.filter(x => x !== a); }, () => {}); } return; }
   if (full || letter) { // 편지는 화면 전체라서 겹쳐서 바뀜
     if (!full) { g.classList.add('ps-card'); g.style.cssText += `;left:${box.left}px;top:${box.top}px;width:${box.width}px`; const at = g.scrollTop; document.body.append(g); g.scrollTop = at; }
-    run(g, [{ opacity: 1 }, { opacity: letter ? 1 : 0 }], { duration: 300, easing: 'ease-out', fill: 'forwards' }); if (!letter) { const a = arise(); if (a) running.push(a); }
+    if (hole && isBook) { // 속지가 재킷에서 펼쳐짐
+      run(g, [{ opacity: 1 }, { opacity: 1 }], { duration: 620 }); run(sheet, [{ clipPath: holeOf(hole) }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }], { duration: 620 }); run(sheetIn, [{ opacity: 0 }, { opacity: 1 }], { duration: 340, delay: 150, fill: 'backwards' });
+    } else if (t.way === 'foldin' && full && !letter && t.to?.()) { // 다시 재킷 안으로
+      sheet.append(g); const to = t.to().getBoundingClientRect(); run(g, [{ clipPath: 'inset(0px 0px 0px 0px round 0px)' }, { clipPath: holeOf(to) }], { duration: 480, fill: 'forwards' }); run(g, [{ opacity: 1 }, { opacity: 0 }], { duration: 170, delay: 330, fill: 'forwards' }); run(g.firstChild, [{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' });
+    } else if (isBook) { run(g, [{ opacity: 1 }, { opacity: 1 }], { duration: 280 }); run(sheet, [{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' }); } else { run(g, [{ opacity: 1 }, { opacity: letter ? 1 : 0 }], { duration: 300, easing: 'ease-out', fill: 'forwards' }); if (!letter) { const a = arise(); if (a) running.push(a); } }
   } else {
     const W = sheet.clientWidth, h0 = box.height, h1 = sheet.offsetHeight, d = { duration: 460 }, goal = t.to?.(), end = goal ? inSheet(goal) : null; sheet.classList.add('moving');
     if (start && end) { // 고른 봉투가 제자리로 날아옴
@@ -76,19 +83,19 @@ function arrive(t, g, box, fresh, full, start) {
 }
 function closeSheet(y = 0, fast = false) {
   if (!sheet.open || closing) return; settle(); if (sheetIn.contains(document.activeElement)) document.activeElement.blur(); veil.style.opacity = ''; veil.classList.remove('on');
-  const letter = sheet.classList.contains('letter'), wide = innerWidth >= 700;
-  const a = glide(sheet, letter ? [{ opacity: 1 }, { opacity: 0 }] : wide ? [{ opacity: 1, transform: `translateY(${y}px)` }, { opacity: 0, transform: `translateY(${y + (y ? 160 : 26)}px) scale(.97)` }] : [{ transform: `translateY(${y}px)` }, { transform: 'translateY(100%)' }], { duration: letter ? 260 : wide ? 230 : fast ? 260 : 340, easing: wide || letter ? 'ease-out' : IOS, fill: 'forwards' });
+  const letter = isFull(), wide = innerWidth >= 700;
+  const a = glide(sheet, letter ? [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: sheet.classList.contains('book') ? 'translateY(40px)' : 'none' }] : wide ? [{ opacity: 1, transform: `translateY(${y}px)` }, { opacity: 0, transform: `translateY(${y + (y ? 160 : 26)}px) scale(.97)` }] : [{ transform: `translateY(${y}px)` }, { transform: 'translateY(100%)' }], { duration: letter ? 260 : wide ? 230 : fast ? 260 : 340, easing: wide || letter ? 'ease-out' : IOS, fill: 'forwards' });
   sheet.style.transform = ''; if (!a) return sheet.close();
   closing = a; sheet.classList.add('leaving'); a.finished.then(() => { if (closing !== a) return; sheet.close(); closing = null; sheet.classList.remove('leaving'); a.cancel(); }, () => {});
 }
 sheet.addEventListener('cancel', e => { e.preventDefault(); closeSheet(); });
-sheet.addEventListener('click', e => { if (e.target !== sheet || sheet.classList.contains('letter')) return; const r = sheet.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeSheet(); });
+sheet.addEventListener('click', e => { if (e.target !== sheet || isFull()) return; const r = sheet.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeSheet(); });
 
 /* 창을 아래로 끌어서 닫기 */
 {
   let on = 0, x0 = 0, y0 = 0, dy = 0, py = 0, pt = 0, v = 0;
   sheet.addEventListener('touchstart', e => {
-    on = 0; if (e.touches.length > 1 || closing || running.length || calm() || sheet.classList.contains('letter')) return;
+    on = 0; if (e.touches.length > 1 || closing || running.length || calm() || isFull()) return;
     if (e.target === sheet && e.touches[0].clientY < sheet.getBoundingClientRect().top || e.target.closest('input[type=range],textarea,.field,.dial,.swatches,.dress canvas')) return;
     if (sheet.scrollTop > 0) return; on = 1; x0 = e.touches[0].clientX; y0 = py = e.touches[0].clientY; pt = e.timeStamp; dy = v = 0;
   }, { passive: true });

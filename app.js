@@ -56,6 +56,7 @@ const DB = (() => {
     get: (s, k) => run([s], 'readonly', t => t.objectStore(s).get(k)),
     put: (s, v, k) => run([s], 'readwrite', t => { t.objectStore(s).put(v, k); }),
     del: (s, k) => run([s], 'readwrite', t => { t.objectStore(s).delete(k); }),
+    keys: s => run([s], 'readonly', t => t.objectStore(s).getAllKeys()),
     addTrack: (tr, buf, cover) => run(['tracks', 'audio', 'covers'], 'readwrite', t => {
       t.objectStore('tracks').put(tr); t.objectStore('audio').put(buf, tr.id);
       if (cover) t.objectStore('covers').put(cover, tr.id);
@@ -256,7 +257,7 @@ const patternOf = t => { const s = seedOf(t.album || t.artist || t.title); if (!
 const artOf = t => covers.get(t.id)?.src || patternOf(t).src;
 
 /* ───────── 상태 ───────── */
-const S = { tracks: new Map(), lists: [], view: 'all', from: 'all', cur: null, shuffle: false, repeat: 'all', mix: [], ordering: false, look: 0, light: 'auto', theme: 'base', rays: 'glass', dusk: 'lamp', font: 'base', rate: 1 };
+const S = { tracks: new Map(), lists: [], view: 'all', from: 'all', cur: null, shuffle: false, repeat: 'all', mix: [], ordering: false, look: 0, light: 'auto', theme: 'base', rays: 'glass', dusk: 'lamp', font: 'base', rate: 1, flipped: 0 };
 const covers = new Map();
 const au = new Audio();
 au.preload = 'auto';
@@ -273,7 +274,7 @@ const rateText = r => r.toFixed(2).replace(/0$/, '') + '배';
 const allIds = () => [...S.tracks.values()].sort((a, b) => b.added - a.added || a.seq - b.seq).map(t => t.id);
 const idsOf = l => l === 'all' ? allIds() : (S.lists.find(x => x.id === l)?.ids || []).filter(i => S.tracks.has(i));
 const nameOf = l => l === 'all' ? '모든 노래' : S.lists.find(x => x.id === l)?.name || '플리';
-const saveState = () => DB.put('kv', { view: S.view, from: S.from, cur: S.cur, t: au.currentTime || 0, shuffle: S.shuffle, repeat: S.repeat, look: S.look, light: S.light, theme: S.theme, rays: S.rays, dusk: S.dusk, font: S.font, rate: S.rate }, 'state').catch(() => {});
+const saveState = () => DB.put('kv', { view: S.view, from: S.from, cur: S.cur, t: au.currentTime || 0, shuffle: S.shuffle, repeat: S.repeat, look: S.look, light: S.light, theme: S.theme, rays: S.rays, dusk: S.dusk, font: S.font, rate: S.rate, flipped: S.flipped }, 'state').catch(() => {});
 const saveList = l => DB.put('lists', { ...l }).catch(() => toast('플리를 저장하지 못했어. 저장 공간을 확인해 줘.'));
 
 let toastT;
@@ -587,7 +588,7 @@ function listSheet() {
       l ? el('button', { class: 'round', 'aria-label': `${name} 꺼내 보기`, onclick: () => jacketSheet(l) }, icon('more')) : null);
   };
   openSheet(el('h2', {}, '플리'), drawerButton(), el('div', { class: 'crate' }, lp('all', '모든 노래'), ...S.lists.filter(l => !l.eve).map(l => lp(l.id, l.name, l))),
-    buttons(el('button', { class: 'ghost', onclick: () => newList(l => show(l.id)) }, '새 플리')), el('div', { class: 'opts' }, opt('꾸미기', lookSheet, { right: '테마, 화면, 글꼴' })),
+    buttons(el('button', { class: 'ghost', onclick: () => newList(l => show(l.id)) }, '새 플리')), el('div', { class: 'opts' }, notes.size ? opt('글', () => openBook(null, null, () => goBack(listSheet)), { right: `${notes.size}장` }) : null, opt('꾸미기', lookSheet, { right: '테마, 화면, 글꼴' })),
     S.tracks.size ? el('p', { class: 'foot' }, `이 기기에 ${S.tracks.size}곡, ${sizeText(total)}가 저장돼 있어. 원본 파일은 따로 보관해 줘.`) : '');
 }
 function trackMenu(id) {
@@ -691,6 +692,7 @@ const sk = $('#seek');
 const durNow = () => isFinite(au.duration) && au.duration ? au.duration : 0;
 sk.oninput = () => { seeking = true; const p = sk.value / 1000; dial(p); setNeedle(p); $('#tNow').textContent = mmss(p * durNow()); };
 sk.onchange = () => { seeking = false; if (durNow()) au.currentTime = sk.value / 1000 * durNow(); drawTime(); };
+$('#pen').onclick = takePen;
 $('#moreBtn').onclick = () => { const l = S.lists.find(x => x.id === S.view); if (l) jacketSheet(l); };
 $('#orderBtn').onclick = () => { S.ordering = !S.ordering; drawRows(); for (const n of document.querySelectorAll('#rows .side svg')) pop(n); };
 $('#disc').onclick = () => { if (!S.cur) return pick(); S.look = S.look ? 0 : 1; showPicture(S.tracks.get(S.cur)); Deck.mood({ look: S.look }); saveState(); };
@@ -716,11 +718,11 @@ new ResizeObserver(layout).observe($('#hero')); addEventListener('resize', layou
     for (const t of tracks) S.tracks.set(t.id, t);
     S.lists = lists.sort((a, b) => a.made - b.made);
     await Promise.all(tracks.map(async t => { const c = await DB.get('covers', t.id).catch(() => null); if (c) covers.set(t.id, c); }));
-    await loadJackets(); await readOwnFonts();
+    await loadJackets(); await readOwnFonts(); await loadNotes();
     if (st) {
       const okList = l => l === 'all' || S.lists.some(x => x.id === l);
       S.view = okList(st.view) ? st.view : 'all'; S.from = okList(st.from) ? st.from : 'all';
-      S.shuffle = !!st.shuffle; S.repeat = st.repeat || 'all'; S.look = st.look ? 1 : 0; S.light = st.light || 'auto'; S.theme = st.theme || 'base'; S.rays = st.rays || 'glass'; S.dusk = st.dusk || 'lamp'; S.font = st.font || 'base'; S.rate = st.rate || 1;
+      S.shuffle = !!st.shuffle; S.repeat = st.repeat || 'all'; S.look = st.look ? 1 : 0; S.light = st.light || 'auto'; S.theme = st.theme || 'base'; S.rays = st.rays || 'glass'; S.dusk = st.dusk || 'lamp'; S.font = st.font || 'base'; S.rate = st.rate || 1; S.flipped = st.flipped ? 1 : 0;
       if (S.shuffle) remix(st.cur);
       drawModes(); drawRows();
       if (S.tracks.has(st.cur)) playTrack(st.cur, st.t, false);
