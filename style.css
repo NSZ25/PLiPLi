@@ -45,7 +45,7 @@ button.down{scale:.955;transition-duration:.12s,.08s}
 :is(.ink,.listen).down{scale:.97;opacity:.86}
 [hidden]{display:none!important}
 .sprite{position:absolute}
-:focus-visible:not(#sheet){outline:2px solid var(--lamp);outline-offset:3px;border-radius:8px}
+:focus-visible:where(:not(#sheet)){outline:2px solid var(--lamp);outline-offset:3px;border-radius:8px}
 #sheet:focus-visible{outline:0}
 .ic{width:24px;height:24px;display:block;flex:none}
 .ic.s{width:16px;height:16px}.ic.l{width:32px;height:32px}
